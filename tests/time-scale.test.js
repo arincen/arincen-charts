@@ -156,3 +156,43 @@ test('fixLeftEdge keeps whitespace off the left', () => {
 
     assert.ok(scale.xToIndex(0) >= -1e-6, `the left edge exposed index ${scale.xToIndex(0)}`);
 });
+
+/*
+ * History put in on the left (a page of older bars, as the advanced chart loads them) is not a bar arriving on the
+ * right. Counted as arrivals, a reader scrolled back was moved by every page, and one who had dragged past the
+ * oldest bar stayed on blank space however much history came in.
+ */
+const older = (count, before) => Array.from({ length: count }, (_, index) => before - (count - index) * DAY);
+
+test('older bars added on the left leave the bars on screen where they are', () => {
+    const scale = timeScale(100);
+    scale.scrollBy(300);
+    const timeOnScreen = scale.points[Math.round(scale.xToIndex(500))];
+    assert.ok(timeOnScreen, 'the test looked at no bar');
+
+    scale.setPoints([...older(40, scale.points[0]), ...scale.points]);
+
+    assert.equal(scale.points[Math.round(scale.xToIndex(500))], timeOnScreen, 'the view moved when history was added');
+});
+
+test('a view dragged past the oldest bar is filled by the history that comes in', () => {
+    const scale = timeScale(100);
+    scale.scrollBy(1200);
+    assert.ok(scale.xToIndex(scale.left + scale.width) < 0, 'the test did not drag past the oldest bar');
+
+    scale.setPoints([...older(400, scale.points[0]), ...scale.points]);
+
+    const { from, to } = scale.visibleIndices();
+    assert.ok(to >= from && to - from > 50, `the view stayed blank (${from}..${to})`);
+});
+
+test('a bar arriving on the right still moves a view scrolled back by one, so it stays on the same bars', () => {
+    const scale = timeScale(100);
+    scale.scrollBy(300);
+    const timeOnScreen = scale.points[Math.round(scale.xToIndex(500))];
+    assert.ok(timeOnScreen, 'the test looked at no bar');
+
+    scale.setPoints([...scale.points, scale.points.at(-1) + DAY]);
+
+    assert.equal(scale.points[Math.round(scale.xToIndex(500))], timeOnScreen);
+});

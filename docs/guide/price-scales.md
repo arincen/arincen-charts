@@ -143,6 +143,9 @@ scale.applyOptions({
     borderColor: '#d4d4d4',
     ticksVisible: true,
 
+    // Fitting itself to what is on screen (the default), until a drag or setAutoScale(false) stops it.
+    autoScale: true,
+
     // A fixed width, so two stacked charts line up. See below.
     minimumWidth: 72,
 
@@ -160,7 +163,7 @@ button.style.cssText = 'position:absolute;top:10px;left:12px;z-index:3;padding:5
     + 'border:1px solid #d4d4d4;border-radius:8px;background:#fff;font:600 11px system-ui;cursor:pointer';
 
 const label = () => {
-    button.textContent = `setAutoScale(${! auto})  ·  now ${scale.options().autoScale}`
+    button.textContent = `setAutoScale(${! auto})  ·  now ${scale.isAutoScale()}`
         + `  ·  width ${scale.width()}px`;
 };
 
@@ -197,7 +200,8 @@ series.priceScale();         // whichever scale that series is on
 ```
 
 All three return the same shape: `applyOptions`, `options`, `width`,
-`setAutoScale`.
+`setAutoScale`, and `isAutoScale`, which says whether the scale is fitting
+itself (a drag stops it, a double-click on the axis starts it again).
 
 ## Manual ranges
 

@@ -485,6 +485,26 @@ Covered in full in [crosshair and interaction](/guide/interaction).
 | `crosshair.horzLine.*` | the same six | on the price axis |
 | `crosshair.doNotSnapToHiddenSeriesIndices` | `true` | see below |
 | `crosshair.dimOtherSeries` | `true` | fade the other series while one has the pointer |
+| `crosshair.beyondData` | `false` | full build only: past the newest bar and before the oldest, the vertical line follows the pointer and its label reads the time that bar would have, as on TradingView; off, it stays on the end bar |
+
+### `beyondData`
+
+With it on, the crosshair goes where the pointer goes, over the empty space right of the newest bar too, its time
+label counting on from the last bars' usual step: for a stock's days it skips weekends, so the day after a Friday
+reads Monday. Together with `CrosshairMode.Normal` the crosshair is entirely the pointer's, as TradingView's is.
+
+<ChartDemo :height="260">
+
+```js
+chart.applyOptions({
+    crosshair: { mode: CrosshairMode.Normal, beyondData: true },
+    timeScale: { rightOffset: 20 },
+});
+
+chart.addSeries(CandlestickSeries, {}).setData(data.slice(-60));
+```
+
+</ChartDemo>
 
 ### `doNotSnapToHiddenSeriesIndices`
 
@@ -599,10 +619,25 @@ width and the crosshair does not.
 |---|---|---|
 | `handleScroll.mouseWheel` | `true` | wheel scrolls the chart horizontally |
 | `handleScroll.pressedMouseMove` | `true` | drag the plot to pan |
+| `handleScroll.pressedMouseMoveVertical` | `false` | full build only: dragging the plot up or down moves the prices with the pointer and stops the price scale fitting itself, as on TradingView; double-click the price axis to fit again. A drag of under 8px up or down does not count |
 | `handleScroll.horzTouchDrag` | `true` | |
 | `handleScroll.vertTouchDrag` | `true` | |
 
 `handleScroll: false` switches the group off in one line.
+
+Drag this chart up or down: the prices move with the pointer, as on TradingView, and the price scale stops fitting
+itself. Double-click the price axis to fit it again.
+
+<ChartDemo :height="300">
+
+```js
+chart.applyOptions({ handleScroll: { pressedMouseMoveVertical: true } });
+
+chart.addSeries(CandlestickSeries, {}).setData(data.slice(-80));
+chart.timeScale().fitContent();
+```
+
+</ChartDemo>
 
 ## handleScale
 

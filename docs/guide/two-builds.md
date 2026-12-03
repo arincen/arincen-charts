@@ -20,8 +20,8 @@ same source with a flag baked in:
 
 | | import | size | contains |
 |---|---|---|---|
-| **Light** | `@arincen/charts` | ~26 KB | Six series types, crosshair, markers, price lines, primitives, pan and zoom |
-| **Full** | `@arincen/charts/full` | ~34 KB | All of that, plus panes, logarithmic / percentage / indexed scales, left and overlay scales, custom series, watermarks, touch tracking, kinetic scroll |
+| **Light** | `@arincen/charts` | ~27 KB | Six series types, crosshair, markers, price lines, primitives, pan and zoom |
+| **Full** | `@arincen/charts/full` | ~37 KB | All of that, plus panes, logarithmic / percentage / indexed scales, left and overlay scales, custom series, watermarks, touch tracking, kinetic scroll |
 
 ```js
 import { createChart } from '@arincen/charts';        // light
@@ -45,13 +45,13 @@ chart.addCustomSeries;  // undefined
 
 Searching the shipped light bundle for `priceScaleId`, `trackingMode` or
 `createTextWatermark` returns nothing. That is checked by the test suite, along
-with the size budget, which fails if the light bundle grows past 26 KB.
+with the size budget, which fails if the light bundle grows past 28 KB.
 
 ## Which should you use
 
 Start with the light build. Move to full when you need something it does not
-have — the import is the only change, and three kilobytes is a fair price for
-a second price scale.
+have — the import is the only change, and ten kilobytes is a fair price for
+panes, a second price scale and touch tracking.
 
 If you are unsure, use full. It is still smaller than most alternatives, and
 guessing wrong costs you a few kilobytes rather than a rewrite.

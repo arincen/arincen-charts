@@ -167,6 +167,7 @@
  * @property {{type: 'solid'|'gradient', color?: string, topColor?: string, bottomColor?: string}} [background]
  * @property {string} [textColor]
  * @property {number} [fontSize]
+ * @property {number} [minPaneHeight] the least a pane is dragged to, in CSS px (two and a half lines when less)
  * @property {string} [fontFamily]
  * @property {boolean} [attributionLogo] the wordmark; on by default, removable in one option
  * @property {'srgb'|'display-p3'} [colorSpace] passed to the canvas
@@ -211,6 +212,9 @@
  * @property {CrosshairLineOptions} [vertLine]
  * @property {CrosshairLineOptions} [horzLine]
  * @property {boolean} [doNotSnapToHiddenSeriesIndices] on by default here, off in theirs
+ * @property {boolean} [beyondData] full build only; past the newest bar and before the oldest the vertical line
+ *   follows the pointer and its label reads the time that bar would have; off, it stays on the end bar
+ * @property {boolean} [dimOtherSeries] fade the other series while one has the pointer
  */
 
 /**
@@ -256,6 +260,8 @@
  * @typedef {Object} HandleScrollOptions
  * @property {boolean} [mouseWheel]
  * @property {boolean} [pressedMouseMove]
+ * @property {boolean} [pressedMouseMoveVertical] full build only; a drag up or down on the plot moves the prices
+ *   and stops the price scale fitting itself (a double-click on the axis fits it again)
  * @property {boolean} [horzTouchDrag]
  * @property {boolean} [vertTouchDrag]
  */
@@ -265,6 +271,8 @@
  * @property {boolean} [mouseWheel]
  * @property {boolean} [pinch]
  * @property {boolean} [axisPressedMouseMove]
+ * @property {boolean} [axisTouchDrag] full build only; off unless true: a finger on an axis stretches it, as
+ *     axisPressedMouseMove lets the mouse (which it still needs). Off, a thumb on the axis scrolls the page.
  * @property {boolean} [axisDoubleClickReset]
  */
 
@@ -335,6 +343,7 @@
  *   lineWidth?: number,
  *   lineStyle?: number,
  *   lineType?: number,
+ *   lineVisible?: boolean,
  *   pointMarkersVisible?: boolean,
  *   pointMarkersRadius?: number
  * }} LineSeriesOptions
@@ -455,6 +464,8 @@
  * @property {() => PriceScaleOptions} options
  * @property {() => number} width in CSS pixels
  * @property {(enabled: boolean) => void} setAutoScale
+ * @property {() => boolean} isAutoScale whether the scale is fitting itself: a drag on the axis or up and down on
+ *   the plot stops it
  */
 
 /**
@@ -533,6 +544,7 @@
  * @property {() => number} paneIndex
  * @property {() => SeriesApi[]} getSeries
  * @property {() => number} getHeight
+ * @property {() => number} getTop
  * @property {(height: number) => void} setHeight
  * @property {() => number} getStretchFactor
  * @property {(factor: number) => void} setStretchFactor

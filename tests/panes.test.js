@@ -164,6 +164,17 @@ test('the smallest a pane can be dragged follows the type size', () => {
     assert.ok(large > small + 20, `a 24px chart floored at ${large}px, barely above the 12px chart's ${small}px`);
 });
 
+test('a chart that writes over its panes can ask for more room: none dragged under it', () => {
+    const chart = chartWith([2, 1]);
+    chart.options.layout.minPaneHeight = 64;
+    const edge = chart.panes[0].plot.bottom;
+
+    resizePanes(chart, 0, edge + 10000, resizeSnapshot(chart, 0, edge));
+    layoutPanes(chart);
+
+    assert.ok(Math.min(...heightsOf(chart)) >= 63, `dragged to ${Math.min(...heightsOf(chart))}px`);
+});
+
 /**
  * The property the whole stretch-factor design exists for: resize the chart and
  * the split you dragged to is still the split you get, instead of the bottom

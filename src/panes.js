@@ -143,7 +143,10 @@ const FALLBACK_FONT_SIZE = 12;
  * @return {number} CSS px
  */
 function minPaneHeight(chart) {
-    return Math.round((chart.options.layout?.fontSize || FALLBACK_FONT_SIZE) * MIN_PANE_LINES);
+    const lines = Math.round((chart.options.layout?.fontSize || FALLBACK_FONT_SIZE) * MIN_PANE_LINES);
+
+    // A chart may ask for more room (layout.minPaneHeight): one that writes each pane's name and buttons over it.
+    return Math.max(lines, Number(chart.options.layout?.minPaneHeight) || 0);
 }
 
 export function paneDefaults() {
@@ -413,6 +416,8 @@ export function paneApi(chart, pane) {
         chart: () => chart.api,
         getSeries: () => pane.series.map((series) => series.api),
         getHeight: () => pane.plot.bottom - pane.plot.top,
+        // Where it starts from the chart's top, in CSS pixels as laid out now: a pane's own legend is put there.
+        getTop: () => pane.plot.top,
         setHeight: (height) => {
             const others = chart.panes.filter((other) => other !== pane);
             const rest = others.reduce((sum, other) => sum + other.stretchFactor, 0);

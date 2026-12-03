@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toTimestamp, tickWeight, TickWeight } from '../src/time.js';
 import { normalisePoint } from '../src/series.js';
-import { nearestIndex } from '../src/markers.js';
+import { nearestIndex, offData } from '../src/markers.js';
 
 const utc = (year, month, day, hour = 0) => Date.UTC(year, month - 1, day, hour) / 1000;
 
@@ -86,4 +86,19 @@ test('a marker snaps to the nearest bar, not the nearest earlier bar', () => {
     assert.equal(nearestIndex(index, utc(2026, 3, 8)), 2);
     assert.equal(nearestIndex(index, utc(2026, 1, 1)), 0, 'before the data, clamp to the first bar');
     assert.equal(nearestIndex(index, utc(2027, 1, 1)), 2, 'after the data, clamp to the last bar');
+});
+
+test('a marker more than a bar outside the data is off it, not on its edge bar', () => {
+    // Monthly bars from Sep 2016 to Nov 2016.
+    const months = [utc(2016, 9, 1), utc(2016, 10, 1), utc(2016, 11, 1)];
+
+    assert.equal(offData(months, utc(2012, 3, 1)), true);
+    assert.equal(offData(months, utc(2016, 7, 1)), true);
+    // A bar's width either side still counts as on the data.
+    assert.equal(offData(months, utc(2016, 8, 15)), false);
+    assert.equal(offData(months, utc(2016, 10, 1)), false);
+    assert.equal(offData(months, utc(2016, 12, 1)), false);
+    assert.equal(offData(months, utc(2017, 2, 1)), true);
+    // Too few bars to tell a bar's width: nothing is off.
+    assert.equal(offData([utc(2016, 9, 1)], utc(2012, 3, 1)), false);
 });

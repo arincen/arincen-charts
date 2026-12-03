@@ -75,6 +75,7 @@ See [interaction](/guide/interaction#reacting-to-it).
 | `chart()` | the chart that owns it |
 | `getSeries()` | every series drawn on it |
 | `getHeight()` | CSS pixels, as laid out now |
+| `getTop()` | where it starts from the chart's top, CSS pixels as laid out now: where a pane's own legend goes |
 | `setHeight(px)` | stored as the stretch factor that produces it |
 | `getStretchFactor()` / `setStretchFactor(factor)` | the share it claims — survives a resize |
 | `moveTo(index)` | reorder |
@@ -179,7 +180,7 @@ you zoom out, which is how you know it is time to
 
 ## PriceScaleApi
 
-`applyOptions(options)` · `options()` · `width()` · `setAutoScale(enabled)`
+`applyOptions(options)` · `options()` · `width()` · `setAutoScale(enabled)` · `isAutoScale()`
 
 See [price scales](/guide/price-scales).
 

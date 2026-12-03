@@ -221,6 +221,7 @@ export const LineSeries = {
         lineWidth: 3,
         lineStyle: LineStyle.Solid,
         lineType: LineType.Simple,
+        lineVisible: true,
         ...markerDefaults(),
     }),
     lastValueColor: (options) => options.color,
@@ -228,7 +229,10 @@ export const LineSeries = {
         const { options } = context;
 
         eachSegment(context, (segment) => {
-            strokeLine(ctx, segment, options.color, options.lineWidth, options.lineStyle, options.lineType);
+            // No line, the dots alone: a reading per bar that is not a path, as a parabolic SAR's.
+            if (options.lineVisible !== false) {
+                strokeLine(ctx, segment, options.color, options.lineWidth, options.lineStyle, options.lineType);
+            }
 
             if (FULL_BUILD && options.pointMarkersVisible) {
                 drawPointMarkers(ctx, segment, options.color, markerRadius(options));
@@ -557,7 +561,8 @@ export const CandlestickSeries = {
         // bodies, so every candle on a chart is treated the same way.
         bodyRadius: 2,
     }),
-    lastValueColor: (options, point) => (
+    // A candle given its own colour labels the axis in it (a hollow candle's is its border's: its body is clear).
+    lastValueColor: (options, point) => point?.borderColor ?? point?.color ?? (
         point && point.close >= point.open ? options.upColor : options.downColor
     ),
     draw(ctx, context) {
@@ -751,7 +756,8 @@ export const HistogramSeries = {
         priceLineVisible: false,
         lastValueVisible: false,
     }),
-    lastValueColor: (options) => options.color,
+    // A column given its own colour labels the axis in it.
+    lastValueColor: (options, point) => point?.color ?? options.color,
     draw(ctx, context) {
         const { series, options, priceScale, timeScale, from, to } = context;
         const width = Math.max(1, Math.floor(timeScale.barSpacing * 0.72));

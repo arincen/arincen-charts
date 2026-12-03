@@ -35,6 +35,24 @@ export function nearestIndex(timeIndex, timestamp) {
     return low;
 }
 
+/**
+ * Whether a marker's time is more than a bar before the first bar or after the last: off the data, rather than on
+ * its edge bar (a firm's call from before a stock's chart begins would otherwise pile up on its first bar).
+ *
+ * @param {number[]} timeIndex ascending
+ * @param {number} timestamp
+ * @returns {boolean}
+ */
+export function offData(timeIndex, timestamp) {
+    const last = timeIndex.length - 1;
+
+    if (last < 1) {
+        return false;
+    }
+
+    return timestamp < timeIndex[0] - (timeIndex[1] - timeIndex[0]) || timestamp > timeIndex[last] + (timeIndex[last] - timeIndex[last - 1]);
+}
+
 /** What a page is, when the chart has been given no background of its own. */
 const LIGHT_PAGE = '#ffffff';
 const DARK_PAGE = '#0a0a0a';
@@ -194,7 +212,7 @@ export function drawMarkers(ctx, context) {
     for (const marker of series.markers) {
         const timestamp = toTimestamp(marker.time);
 
-        if (timestamp === null) {
+        if (timestamp === null || offData(timeIndex, timestamp)) {
             continue;
         }
 

@@ -243,12 +243,17 @@ numbers. Same trap as
 | `lineWidth` | `3` | |
 | `lineStyle` | `LineStyle.Solid` | |
 | `lineType` | `LineType.Simple` | `WithSteps`, `Curved` — [which](/start/choosing-a-series#line) |
+| `lineVisible` | `true` | `false` draws no line, only the point markers |
 | `pointMarkersVisible` | `false` | **full build** — a dot per reading |
 | `pointMarkersRadius` | — | **full build**; defaults to `max(2, lineWidth + 1)` |
 
 Point markers are for sparse data — a dozen readings where the dots say "these
 are the measurements" and the line only joins them. On dense data they merge
 into a thicker line.
+
+With `lineVisible: false` the dots are all there is: readings that are not a
+path from one to the next, such as a parabolic SAR's, which jumps to the other
+side of the price when the trend turns. A gap in the data leaves no dot.
 
 <ChartDemo :height="260">
 
@@ -265,6 +270,14 @@ chart.addSeries(LineSeries, {
     pointMarkersVisible: true,
     pointMarkersRadius: 5,
 }).setData(sparse);
+
+// The same readings as dots alone, a little above: no line between them.
+chart.addSeries(LineSeries, {
+    color: '#2962ff',
+    lineVisible: false,
+    pointMarkersVisible: true,
+    pointMarkersRadius: 3,
+}).setData(sparse.map((point) => ({ time: point.time, value: point.value * 1.05 })));
 
 chart.timeScale().fitContent();
 ```

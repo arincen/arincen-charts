@@ -161,3 +161,35 @@ export function levelFor(levels, step) {
 
     return chosen;
 }
+
+/**
+ * The levels again after the points changed at their end only (the last point replaced, or one added after it):
+ * each level's last run merged again, a run added where the points have reached one, and the whole built anew only
+ * when the number of levels itself changes. A live price on 200,000 minute bars rebuilt every level, 31 ms.
+ *
+ * @param {{step: number, points: Object[]}[]|null} levels
+ * @param {Object[]} points the series' `byIndex`
+ * @param {boolean} barLike
+ * @return {{step: number, points: Object[]}[]}
+ */
+export function extendConflationLevels(levels, points, barLike) {
+    let expected = 0;
+
+    for (let step = LEVEL_FACTOR; points.length / step >= SMALLEST_LEVEL; step *= LEVEL_FACTOR) {
+        expected++;
+    }
+
+    if (! levels || levels.length !== expected) {
+        return buildConflationLevels(points, barLike);
+    }
+
+    for (const level of levels) {
+        const runs = Math.ceil(points.length / level.step);
+        const lastRun = runs - 1;
+
+        level.points.length = runs;
+        level.points[lastRun] = mergeRun(points, lastRun * level.step, points.length, barLike);
+    }
+
+    return levels;
+}

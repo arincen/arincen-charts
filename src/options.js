@@ -146,6 +146,10 @@ export function chartDefaults() {
         },
         crosshair: {
             mode: CrosshairMode.Magnet,
+            // Past the newest bar and before the oldest, the vertical line follows the pointer and reads the time
+            // that bar would have (TradingView's); off, it stays on the end bar. The full build's only: in the light
+            // one it is read as off, whatever is set.
+            beyondData: false,
             vertLine: {
                 visible: true,
                 color: '#737373',
@@ -246,7 +250,13 @@ export function chartDefaults() {
         handleScroll: {
             mouseWheel: true,
             pressedMouseMove: true,
+            // Up and down on the plot move the prices with the hand (TradingView's chart); off, a drag only scrolls time.
+            // The full build's only: the light one leaves it out, and a drag there only ever scrolls time. It is the
+            // switch for a finger too: a finger moves the prices up and down only where this and vertTouchDrag are
+            // both on, so vertTouchDrag alone (on by default) moves nothing up and down.
+            pressedMouseMoveVertical: false,
             horzTouchDrag: true,
+            // With pressedMouseMoveVertical, a finger's up and down moves the prices (full build); without it, nothing.
             vertTouchDrag: true,
         },
         handleScale: {

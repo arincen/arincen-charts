@@ -212,7 +212,7 @@ const report = () => {
 
     readout.innerHTML = panes.map((pane) => (
         `pane ${pane.paneIndex()}  series ${pane.getSeries().length}`
-        + `  height ${pane.getHeight().toFixed(0)}px`
+        + `  top ${pane.getTop().toFixed(0)}px  height ${pane.getHeight().toFixed(0)}px`
         + `  stretch ${pane.getStretchFactor().toFixed(2)}`
     )).join('<br>') + `<br>plot ${JSON.stringify(chart.paneSize(0))}`;
 };

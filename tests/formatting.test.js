@@ -43,6 +43,8 @@ test('volumes are abbreviated rather than printed in full', () => {
     assert.equal(formatWithPriceFormat(12_500, volume, 2), '12.50K');
     assert.equal(formatWithPriceFormat(3_400_000, volume, 2), '3.40M');
     assert.equal(formatWithPriceFormat(2_100_000_000, volume, 2), '2.10B');
+    // A company's market cap: trillions, not thousands of billions.
+    assert.equal(formatWithPriceFormat(5_131_040_000_000, volume, 2), '5.13T');
 });
 
 test('a negative volume keeps its sign and its unit', () => {

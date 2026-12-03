@@ -37,7 +37,7 @@ import {
 } from './panes.js';
 import { toTimestamp, tickWeight, formatTick, formatCrosshairTime, TickWeight } from './time.js';
 import { normalisePoint } from './series.js';
-import { buildConflationLevels, conflationStep, levelFor } from './conflation.js';
+import { buildConflationLevels, conflationStep, extendConflationLevels, levelFor } from './conflation.js';
 import { drawMarkers, nearestIndex } from './markers.js';
 import { createRenderTarget, drawPrimitives } from './render-target.js';
 import { contrastTextColor } from './colors.js';
@@ -77,6 +77,18 @@ const BADGE_RADIUS = 3;
 const AXIS_PADDING = 12;
 const TICK_GAP = 46;
 const MIN_CLASS_SPACING = 20;
+
+/**
+ * A class of labels too close to show every one keeps an even few, every so many days, hours or minutes, rather
+ * than none: a 4-hour chart's axis read only its months, 260px apart, where TradingView reads "Aug 8 15 22 Sep".
+ * The steps each class may take, and the room they aim for between two labels.
+ */
+const THINNING_STEPS = {
+    [TickWeight.Day]: [2, 3, 5, 7, 10, 15],
+    [TickWeight.Hour]: [2, 3, 4, 6, 12],
+    [TickWeight.Minute]: [5, 10, 15, 30],
+};
+const THINNED_SPACING = 90;
 const MARKER_HEADROOM = 28;
 const WHEEL_DELTA_LINE = 1;
 const WHEEL_DELTA_PAGE = 2;
@@ -110,6 +122,31 @@ export function wheelZoomStep(event) {
     const notches = -event.deltaY / perNotch;
 
     return Math.sign(notches) * Math.min(1, Math.abs(notches));
+}
+
+/** How many pixels a line of a wheel's delta is (deltaMode lines, Firefox's), as browsers scroll a page by it. */
+const PIXELS_PER_LINE = 16;
+
+/**
+ * A wheel's delta in pixels, whatever unit the browser reported it in: Firefox reports a Shift+wheel notch as
+ * three lines, which read as three pixels moved a chart by next to nothing per notch while still keeping the page
+ * from scrolling. Lines are taken at a page's line height, pages at the chart's own width and height.
+ *
+ * @param {WheelEvent} event
+ * @param {number} pageWidth
+ * @param {number} pageHeight
+ * @return {{x: number, y: number}}
+ */
+function wheelPixels(event, pageWidth, pageHeight) {
+    if (event.deltaMode === WHEEL_DELTA_LINE) {
+        return { x: event.deltaX * PIXELS_PER_LINE, y: event.deltaY * PIXELS_PER_LINE };
+    }
+
+    if (event.deltaMode === WHEEL_DELTA_PAGE) {
+        return { x: event.deltaX * pageWidth, y: event.deltaY * pageHeight };
+    }
+
+    return { x: event.deltaX, y: event.deltaY };
 }
 
 /**
@@ -152,6 +189,7 @@ export function formatWithPriceFormat(price, series, fallbackPrecision) {
 }
 
 const VOLUME_UNITS = [
+    { at: 1e12, suffix: 'T' },
     { at: 1e9, suffix: 'B' },
     { at: 1e6, suffix: 'M' },
     { at: 1e3, suffix: 'K' },
@@ -974,8 +1012,14 @@ class Series {
                 series.chart.dataChanged();
             },
             update: (point) => {
-                series.update(point);
-                series.chart.dataChanged();
+                const changed = series.update(point);
+
+                // A live price changes the last bar or opens a bar after it: that bar alone, not the whole index
+                // rebuilt (31 ms a price on 200,000 minute bars, where a frame has 16). A bar before the last
+                // rebuilds it all, as it did.
+                if (! FULL_BUILD || changed !== 'last' || ! lastBarChanged(series.chart, series)) {
+                    series.chart.dataChanged();
+                }
             },
             data: () => series.points.map((point) => point.raw),
             applyOptions: (options) => {
@@ -1208,13 +1252,13 @@ class Series {
         if (last && last.ts === timestamp) {
             this.points[this.points.length - 1] = point;
 
-            return;
+            return 'last';
         }
 
         if (! last || timestamp > last.ts) {
             this.points.push(point);
 
-            return;
+            return 'last';
         }
 
         const index = this.points.findIndex((existing) => existing.ts >= timestamp);
@@ -1224,6 +1268,8 @@ class Series {
         } else {
             this.points.splice(index < 0 ? this.points.length : index, 0, point);
         }
+
+        return 'earlier';
     }
 
     lastPoint() {
@@ -1237,6 +1283,231 @@ class Series {
 
         return null;
     }
+}
+
+/** The widest digit in each font, measured once. */
+const widestDigits = new Map();
+
+/**
+ * A label's width as the axis is sized by it: every digit counted as the font's widest, so the axis is as wide as
+ * the label's length and form, never its digits. Measured as written, a countdown under the last price ("02:16:23",
+ * then "02:16:11") and a price crossing from 277.51 to 277.11 made the axis a pixel wider and narrower each second
+ * in fonts whose 1 is narrower than their 0, and the whole chart stepped sideways with it.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {string} text
+ * @return {number}
+ */
+export function steadyWidth(ctx, text) {
+    let digit = widestDigits.get(ctx.font);
+
+    if (digit === undefined) {
+        digit = '0';
+        let width = -1;
+
+        for (const candidate of '0123456789') {
+            const measured = ctx.measureText(candidate).width;
+
+            if (measured > width) {
+                width = measured;
+                digit = candidate;
+            }
+        }
+
+        widestDigits.set(ctx.font, digit);
+    }
+
+    return ctx.measureText(text.replace(/[0-9]/g, digit)).width;
+}
+
+/**
+ * The time of a bar before the first or after the last, for the crosshair's label over empty space: one usual step
+ * (the shortest of the last gaps, so a weekend or a night does not count as one) from the nearest bar. Where the
+ * bars are days and none of the last falls on a weekend (a stock's), the steps skip Saturdays and Sundays, so the
+ * day after a Friday reads Monday.
+ *
+ * Bars a month or more apart step by calendar months instead (a quarter's three, a year's twelve, from the gap's
+ * length), because no number of seconds is a month: the shortest monthly gap is February's 28 days, and stepping
+ * by it read 29 December, then 26 January, then 23 February past a November bar, December twice. A bar dated on a
+ * month's last day (and its neighbour too) keeps to the last day; any other keeps its day, cut short where the month
+ * is.
+ *
+ * @param {number[]} times  ascending, seconds
+ * @param {number} logical  a position before 0 or after the last
+ * @return {number}
+ */
+function timeBeyond(times, logical) {
+    const last = times.length - 1;
+
+    if (last < 1) {
+        return times[0] ?? 0;
+    }
+
+    const recent = times.slice(-21);
+    let step = Infinity;
+
+    for (let index = 1; index < recent.length; index++) {
+        step = Math.min(step, recent[index] - recent[index - 1]);
+    }
+
+    const after = logical > last;
+    let time = after ? times[last] : times[0];
+    let steps = after ? logical - last : -logical;
+    const months = step >= 28 * 86400 ? Math.round(step / (30.44 * 86400)) : 0;
+
+    if (months > 0) {
+        // Month-end bars when this one and its neighbour both fall on their month's last day: one alone could be a
+        // 28 February among bars dated the 28th.
+        const neighbour = after ? times[last - 1] : times[1];
+
+        return addMonths(time, (after ? steps : -steps) * months, isMonthEnd(time) && isMonthEnd(neighbour));
+    }
+
+    const weekdaysOnly = step >= 86400 && step < 2 * 86400
+        && recent.every((one) => ! [0, 6].includes(new Date(one * 1000).getUTCDay()));
+
+    while (steps > 0) {
+        time += after ? step : -step;
+
+        if (! weekdaysOnly || ! [0, 6].includes(new Date(time * 1000).getUTCDay())) {
+            steps--;
+        }
+    }
+
+    return time;
+}
+
+/** Whether a time falls on its month's last day (UTC): the next day is a 1st. */
+const isMonthEnd = (time) => new Date((time + 86400) * 1000).getUTCDate() === 1;
+
+/**
+ * A time some calendar months later (or earlier, for a negative count), at the same time of day. With monthEnd the
+ * result is the month's last day (day 0 of the month after), so the end of January is followed by the end of
+ * February rather than 3 March; otherwise the day is kept, or cut to the month's last where the month is shorter.
+ *
+ * @param {number} time      seconds
+ * @param {number} count     months, whole
+ * @param {boolean} monthEnd
+ * @return {number}
+ */
+function addMonths(time, count, monthEnd) {
+    const date = new Date(time * 1000);
+    const day = date.getUTCDate();
+
+    date.setUTCMonth(date.getUTCMonth() + count + (monthEnd ? 1 : 0), monthEnd ? 0 : day);
+
+    // The 31st of a 30-day month ran on into the next: back to the last day of the one meant.
+    if (! monthEnd && date.getUTCDate() !== day) {
+        date.setUTCDate(0);
+    }
+
+    return date.getTime() / 1000;
+}
+
+/**
+ * The fast way for a series' last point having changed or a point arriving after every other, as live prices
+ * do: the index and the merged levels changed at their end only. False when it is not that, and the whole
+ * index is rebuilt instead.
+ *
+ * A module function, not a method, so the light build, which never takes it, leaves it out.
+ *
+ * @param {Object} chart
+ * @param {Object} changed the series updated
+ * @return {boolean}
+ */
+function lastBarChanged(chart, changed) {
+    const point = changed.points[changed.points.length - 1];
+    const last = chart.timeIndex.length - 1;
+
+    if (! point || last < 0 || chart.allSeries.some((series) => series.byIndex?.length !== chart.timeIndex.length)) {
+        return false;
+    }
+
+    if (point.ts === chart.timeIndex[last]) {
+        changed.byIndex[last] = point;
+    } else if (point.ts > chart.timeIndex[last]) {
+        // A new array, not a push: the time scale holds this one as its points, and pushed onto, it would see the
+        // new bar as already there, count none arrived and leave a reader scrolled back to be moved one bar.
+        chart.timeIndex = chart.timeIndex.concat(point.ts);
+
+        for (const series of chart.allSeries) {
+            series.byIndex.push(series === changed ? point : undefined);
+        }
+
+        chart.timeScale.setPoints(chart.timeIndex);
+    } else {
+        return false;
+    }
+
+    if (FULL_BUILD && chart.options.timeScale.enableConflation) {
+        for (const series of chart.allSeries) {
+            series.conflation = extendConflationLevels(series.conflation, series.byIndex, series.definition.isBarLike);
+        }
+    }
+
+    for (const handler of changed.dataHandlers) {
+        handler();
+    }
+
+    chart.scheduleRender();
+
+    return true;
+}
+
+/** Pixels kept under a line along the lowest value past half its width, where the scale stops at zero (bottomMargin). */
+const ZERO_LINE_ROOM = 2;
+
+/** How far, in pixels, a drag must go up or down before it moves the prices (handleScroll.pressedMouseMoveVertical). */
+const VERTICAL_PAN_DEAD_ZONE = 8;
+
+/**
+ * How far, in pixels, a finger may wander and still be a tap (the one that puts a crosshair left up away). The
+ * crosshair a long press leaves up (trackingMode onNextTap, the advanced chart's) is the full build's: no chart on the
+ * light build asks for it, so there the crosshair simply stays until something else clears it, as it always did.
+ */
+const TAP_SLOP = 6;
+
+/** How long after a finger the mouse events a phone makes up for it are not taken for a mouse's (in ms). */
+const TOUCH_MOUSE_MS = 800;
+
+/**
+ * A price scale's range when a drag on the plot began, and how many pixels a unit of it is, in log units on a
+ * logarithmic scale: the drag moves the range by the pixels it has travelled, so the price under the hand stays
+ * under it.
+ *
+ * The pixels are signed. On an inverted scale (invertScale) the lowest price is at the top, so a unit is a negative
+ * number of pixels, and the same drag moves the range the other way, which is what keeps the price under the hand
+ * there too: taking only a positive span, an inverted chart did not move up or down at all.
+ *
+ * @param {object} record  the pane or price-scale record under the pointer
+ */
+function priceSnapshot(record) {
+    const scale = record?.priceScale;
+
+    if (! scale || ! Number.isFinite(scale.min) || ! Number.isFinite(scale.max) || scale.max <= scale.min) {
+        return null;
+    }
+
+    const log = record.options?.mode === PriceScaleMode.Logarithmic && scale.min > 0;
+    const unit = (price) => (log ? Math.log10(price) : price);
+    const pixels = scale.priceToY(scale.min) - scale.priceToY(scale.max);
+    const units = unit(scale.max) - unit(scale.min);
+
+    return Number.isFinite(pixels) && pixels !== 0 && units > 0
+        ? { record, min: scale.min, max: scale.max, log, pixelsPerUnit: pixels / units }
+        : null;
+}
+
+/**
+ * @param {{ record: object, min: number, max: number, log: boolean, pixelsPerUnit: number }} snapshot
+ * @param {number} dy  pixels moved since the drag began, down positive
+ */
+function panPrice(snapshot, dy) {
+    const shift = dy / snapshot.pixelsPerUnit;
+    const move = (price) => (snapshot.log ? 10 ** (Math.log10(price) + shift) : price + shift);
+
+    snapshot.record.autoScale = false;
+    snapshot.record.manualRange = { min: move(snapshot.min), max: move(snapshot.max) };
 }
 
 export class Chart {
@@ -1770,6 +2041,9 @@ export class Chart {
 
         let min = Infinity;
         let max = -Infinity;
+        // The lowest value each series reaches, and how many pixels its line needs below that to be drawn whole
+        // (setRange's lineRoom).
+        const lows = [];
 
         for (const series of scaled) {
             if (! series.options.visible) {
@@ -1797,6 +2071,7 @@ export class Chart {
 
             min = Math.min(min, adjusted.minValue);
             max = Math.max(max, adjusted.maxValue);
+            lows.push({ low: adjusted.minValue, series });
         }
 
         if (min === Infinity) {
@@ -1810,6 +2085,18 @@ export class Chart {
             return;
         }
 
+        // A line along the lowest value keeps half its width and a little more under it, so one at 0 on a scale that
+        // stops at zero is not half cut off (bottomMargin). A line is stroked across its level, half of it below; a
+        // column (a series with a base stands on it) and a candle are filled down to their level and end on it, so
+        // they ask for none, and the axis under them stays at zero.
+        let lineRoom = 0;
+
+        for (const { low, series } of lows) {
+            if (low === min && series.options.base === undefined && ! series.definition.isBarLike) {
+                lineRoom = Math.max(lineRoom, Math.ceil((series.options.lineWidth ?? 1) / 2) + ZERO_LINE_ROOM);
+            }
+        }
+
         // Markers hang above and below their bar, so the range has to reserve
         // room for them or an arrow on the highest bar is clipped away.
         const plotHeight = pane.plot.bottom - pane.plot.top;
@@ -1821,7 +2108,7 @@ export class Chart {
             max += headroom;
         }
 
-        record.priceScale.setRange(min, max);
+        record.priceScale.setRange(min, max, min >= 0, lineRoom);
     }
 
     font() {
@@ -1860,7 +2147,13 @@ export class Chart {
             return formatter(price);
         }
 
-        return formatWithPriceFormat(price, series ?? scale.series?.[0], scale.priceScale.precision());
+        // With no series named, the first one drawn on this scale: the pane's first series may be on another (a
+        // volume histogram on its own overlay scale labelled the crosshair "326" for 326.48).
+        const own = series ?? (FULL_BUILD
+            ? scale.series?.find((one) => one.scale === scale) ?? this.allSeries.find((one) => one.scale === scale)
+            : scale.series?.[0]);
+
+        return formatWithPriceFormat(price, own, scale.priceScale.precision());
     }
 
     /**
@@ -1873,10 +2166,27 @@ export class Chart {
      * real answer.
      */
     ensureLayout() {
-        if (! this.layoutDirty || ! this.width || ! this.height || this.removed) {
+        // While a frame is painted, the layout it began with stands: a render booked inside it (a zoom's animation
+        // asks for the next frame from within this one) marks the layout stale, and every price a primitive turned
+        // into pixels for the rest of the frame laid the whole chart out again, the time axis's labels measured each
+        // time. Two alert lines made a zoom ten times slower. The next frame lays out afresh.
+        if (this.painting || this.layingOut || ! this.layoutDirty || ! this.width || ! this.height || this.removed) {
             return;
         }
 
+        // Never inside itself: a primitive asked for its axis labels while the axis is sized, which turned a price
+        // into pixels for one, laid the chart out again within this layout, and that one again, hundreds of times.
+        this.layingOut = true;
+
+        try {
+            this.layOut();
+        } finally {
+            this.layingOut = false;
+        }
+    }
+
+    /** The layout itself: the panes, the axes as wide as their widest labels. */
+    layOut() {
         this.layout();
 
         const ctx = this.mainCtx;
@@ -1892,9 +2202,12 @@ export class Chart {
         // One axis column serves every pane, so it is measured against the
         // widest label any of them will print — otherwise the panes would
         // disagree on where the plot ends and the grid would step sideways.
-        const widest = (records) => records.reduce((width, record) => record.priceScale.ticks().reduce(
-            (widestLabel, tick) => Math.max(widestLabel, ctx.measureText(this.formatPrice(tick.price, record)).width),
-            width,
+        const widest = (records) => records.reduce((width, record) => Math.max(
+            record.priceScale.ticks().reduce(
+                (widestLabel, tick) => Math.max(widestLabel, steadyWidth(ctx, this.formatPrice(tick.price, record))),
+                width,
+            ),
+            this.widestPrimitiveLabel(ctx, record),
         ), 0);
 
         const gutter = (records, options) => (options.visible
@@ -1926,7 +2239,17 @@ export class Chart {
 
         this.layoutDirty = true;
         this.ensureLayout();
+        this.painting = true;
 
+        try {
+            this.paint();
+        } finally {
+            this.painting = false;
+        }
+    }
+
+    /** One frame, on the layout `render` made for it. */
+    paint() {
         const ctx = this.mainCtx;
         const timeTicks = this.buildTimeTicks(ctx);
         const paneTicks = this.panes.map((pane) => pane.priceScale.ticks());
@@ -1970,6 +2293,46 @@ export class Chart {
         }
 
         this.drawCrosshair();
+    }
+
+    /**
+     * The widest label a series' primitive puts on this scale's axis: the axis is as wide as its widest label, a
+     * plugin's included (a countdown of 04:32:51 under a price of 351.63 was cut off at the canvas's edge).
+     *
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {Object} record
+     * @return {number}
+     */
+    widestPrimitiveLabel(ctx, record) {
+        let widest = 0;
+
+        for (const series of this.allSeries) {
+            if (FULL_BUILD ? series.scale !== record : series.pane !== record) {
+                continue;
+            }
+
+            for (const primitive of series.primitives) {
+                let views = [];
+
+                try {
+                    views = primitive.priceAxisViews?.() ?? [];
+                } catch (error) {
+                    report(this, error, 'primitive.priceAxisViews');
+                }
+
+                for (const view of views) {
+                    try {
+                        if (view.visible?.() !== false) {
+                            widest = Math.max(widest, steadyWidth(ctx, String(view.text() ?? '')));
+                        }
+                    } catch (error) {
+                        report(this, error, 'primitive.priceAxisView');
+                    }
+                }
+            }
+        }
+
+        return widest;
     }
 
     /**
@@ -2368,8 +2731,12 @@ export class Chart {
      * @param {Series} series
      */
     drawCustomPriceLines(ctx, pane, series) {
+        // The axis this series' price lines put their badges on, if it is drawn at all (collectAxisBadges).
+        const record = FULL_BUILD ? series.scale : pane;
+        const axisDrawn = record.options.visible && (record === pane || (FULL_BUILD && record === leftScale(pane)));
+
         for (const line of series.priceLines) {
-            const { price, color, lineWidth, lineStyle, lineVisible, title } = line.options;
+            const { price, color, lineWidth, lineStyle, lineVisible, title, axisLabelVisible } = line.options;
 
             if (! lineVisible || ! Number.isFinite(price)) {
                 continue;
@@ -2391,7 +2758,9 @@ export class Chart {
             ctx.stroke();
             ctx.setLineDash([]);
 
-            if (title) {
+            // Once only: a line labelled on the axis carries its title beside that badge, and written at the left
+            // as well it read twice.
+            if (title && ! (axisLabelVisible && axisDrawn)) {
                 ctx.font = this.font();
                 ctx.fillStyle = color || this.options.layout.textColor;
                 ctx.textAlign = 'left';
@@ -2635,7 +3004,7 @@ export class Chart {
             }
 
             if (badge.title) {
-                this.drawSeriesTitleTag(ctx, pane, badge.title, badge.y, badge.background);
+                this.drawSeriesTitleTag(ctx, pane, badge.title, badge.y, badge.background, onLeft);
             }
 
             this.drawAxisBadge(ctx, pane, badge.text, badge.y, badge.background, badge.textColor, onLeft);
@@ -2669,7 +3038,7 @@ export class Chart {
         // to stay readable.
         for (const series of drawn) {
             for (const line of series.priceLines) {
-                const { price, color, axisLabelVisible, axisLabelColor, axisLabelTextColor } = line.options;
+                const { price, color, axisLabelVisible, axisLabelColor, axisLabelTextColor, title } = line.options;
 
                 if (! axisLabelVisible || ! Number.isFinite(price)) {
                     continue;
@@ -2688,7 +3057,8 @@ export class Chart {
                     text: this.formatPrice(price, record, series),
                     background: axisLabelColor || color || this.options.layout.textColor,
                     textColor: axisLabelTextColor || undefined,
-                    title: '',
+                    // Its name beside its price (a pre-market price's "Pre Market"), as its option says.
+                    title: title || '',
                 });
             }
         }
@@ -2734,25 +3104,28 @@ export class Chart {
     /**
      * A named series carries its name on a tag butted against the inside edge
      * of the price axis, so it reads as one label with the last-value badge.
+     * The edge is its own scale's: a line on the left scale has its tag on the
+     * plot's left, beside its badge there, not across the chart from it.
      *
      * @param {CanvasRenderingContext2D} ctx
      * @param {Object} pane
      * @param {string} title
      * @param {number} y
      * @param {string} background
+     * @param {boolean} [onLeft]  the badge is on the left scale
      */
-    drawSeriesTitleTag(ctx, pane, title, y, background) {
+    drawSeriesTitleTag(ctx, pane, title, y, background, onLeft = false) {
         if (! title) {
             return;
         }
 
         const height = this.options.layout.fontSize + 6;
         const top = Math.max(pane.plot.top, Math.min(pane.plot.bottom - height, y - height / 2));
-        const width = ctx.measureText(title).width + LABEL_PADDING_X * 2;
-        const left = Math.max(pane.plot.left, pane.plot.right - width);
+        const width = Math.min(ctx.measureText(title).width + LABEL_PADDING_X * 2, pane.plot.right - pane.plot.left);
+        const left = onLeft ? pane.plot.left : pane.plot.right - width;
 
         ctx.fillStyle = background;
-        ctx.fillRect(left, top, pane.plot.right - left, height);
+        ctx.fillRect(left, top, width, height);
         ctx.fillStyle = contrastTextColor(background);
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
@@ -2863,7 +3236,14 @@ export class Chart {
         // tick above hour weight to offer. Dropping those would leave the axis
         // blank, so the time-of-day labels stand in.
         const weights = new Map();
-        let previous = from > 0 ? this.timeIndex[from - stride] ?? this.timeIndex[from - 1] : null;
+
+        // The first bar of the data is weighed against where the bar before it would have been (one step back),
+        // not as a new year: a chart of hours starting 13 Nov labelled that bar "2026", and one that pages older
+        // bars in carried a year label that moved with every page. A year label goes where a year begins.
+        const firstStep = this.timeIndex.length > 1 ? this.timeIndex[1] - this.timeIndex[0] : null;
+        let previous = from > 0
+            ? this.timeIndex[from - stride] ?? this.timeIndex[from - 1]
+            : (firstStep === null ? null : this.timeIndex[0] - firstStep);
 
         for (let index = from; index <= to; index += stride) {
             // Weighed against the previous *sampled* bar rather than the
@@ -2921,6 +3301,7 @@ export class Chart {
 
         const plotWidth = this.plot.right - this.plot.left;
         let finestWeight = TickWeight.Year;
+        const thinned = new Map();
 
         for (const [weight, count] of perClassCount) {
             if (count > 0 && plotWidth / count >= MIN_CLASS_SPACING) {
@@ -2928,10 +3309,52 @@ export class Chart {
             }
         }
 
+        // The class just finer than that, too close to show all, shown every so many, on one even step, if one of
+        // its steps spaces them enough. Only that one: hours among a 4-hour chart's thinned days were noise.
+        const finer = finestWeight - 1;
+        const finerCount = perClassCount.get(finer) ?? 0;
+        const step = finerCount > 0
+            ? THINNING_STEPS[finer]?.find((candidate) => (plotWidth / finerCount) * candidate >= THINNED_SPACING)
+            : undefined;
+
+        if (step) {
+            thinned.set(finer, step);
+            finestWeight = finer;
+        }
+
+        // The first bar in each stretch of `step` days of a month (hours of a day, minutes of an hour): a stock has no
+        // bar on the 8th when it is a Saturday, so "every 8th, 15th, 22nd" left whole months unlabelled. The first
+        // stretch is left to the month's (day's, hour's) own label.
+        const seen = new Set();
+        const keeps = (candidate) => {
+            const step = thinned.get(candidate.weight);
+
+            if (! step) {
+                return true;
+            }
+
+            const at = new Date(this.timeIndex[candidate.index] * 1000);
+            const [unit, within] = candidate.weight === TickWeight.Day
+                ? [at.getUTCDate() - 1, `${at.getUTCFullYear()}-${at.getUTCMonth()}`]
+                : candidate.weight === TickWeight.Hour
+                    ? [at.getUTCHours(), `${at.toISOString().slice(0, 10)}`]
+                    : [at.getUTCMinutes(), `${at.toISOString().slice(0, 13)}`];
+            const stretch = Math.floor(unit / step);
+            const key = `${within}:${stretch}`;
+
+            if (stretch === 0 || seen.has(key)) {
+                return false;
+            }
+
+            seen.add(key);
+
+            return true;
+        };
+
         const accepted = [];
 
         candidates
-            .filter((candidate) => candidate.weight >= finestWeight)
+            .filter((candidate) => candidate.weight >= finestWeight && keeps(candidate))
             .sort((a, b) => (b.weight - a.weight) || (a.index - b.index))
             .forEach((candidate) => {
                 const half = candidate.width / 2;
@@ -3103,7 +3526,8 @@ export class Chart {
         }
 
         const { index, y, pane } = this.crosshair;
-        const x = this.timeScale.indexToX(index);
+        const logical = this.crosshair.logical ?? index;
+        const x = this.timeScale.indexToX(logical);
 
         ctx.save();
         ctx.font = this.font();
@@ -3131,7 +3555,11 @@ export class Chart {
         }
 
         ctx.setLineDash([]);
-        this.drawCrosshairMarkers(ctx, pane, index);
+
+        // A marker on a series belongs to a bar: none where there is no bar.
+        if (logical === index) {
+            this.drawCrosshairMarkers(ctx, pane, index);
+        }
 
         if (horzLine.visible && horzLine.labelVisible && this.options.rightPriceScale.visible) {
             this.drawAxisBadge(
@@ -3163,7 +3591,7 @@ export class Chart {
         }
 
         if (vertLine.visible && vertLine.labelVisible && this.options.timeScale.visible) {
-            this.drawTimeBadge(ctx, x, this.timeIndex[index]);
+            this.drawTimeBadge(ctx, x, ! FULL_BUILD || logical === index ? this.timeIndex[index] : timeBeyond(this.timeIndex, logical));
         }
 
         ctx.restore();
@@ -3373,6 +3801,14 @@ export class Chart {
             return;
         }
 
+        // The mouse a phone makes up after a tap, at the tap: not a hover. Read as one, a tap that put the crosshair
+        // left up by a long press away brought it straight back where the finger was. Only around that crosshair
+        // (touchedAt is set for nothing else): on a chart without it, that made-up mouse is how a tap shows the
+        // crosshair at all.
+        if (FULL_BUILD && Date.now() - (this.pointer.touchedAt ?? 0) < TOUCH_MOUSE_MS) {
+            return;
+        }
+
         const point = this.localPoint(event);
 
         this.hovered = this.primitiveAt(point);
@@ -3502,6 +3938,18 @@ export class Chart {
             this.scrollBy(point.x - this.pointer.lastX);
             this.pointer.lastX = point.x;
             this.pointer.moved = true;
+        }
+
+        // Up and down move the prices with the hand, as TradingView's do, and the scale stops fitting itself until
+        // its axis is double-clicked. Past a few pixels only: a drag along the time axis is never quite level, and
+        // it would otherwise switch fitting off.
+        const snapshot = FULL_BUILD ? this.pointer.priceSnapshot : null;
+
+        if (snapshot && (this.pointer.panning || Math.abs(point.y - this.pointer.startY) > VERTICAL_PAN_DEAD_ZONE)) {
+            this.pointer.panning = true;
+            panPrice(snapshot, point.y - this.pointer.startY);
+            this.pointer.moved = true;
+            this.scheduleRender();
         }
     }
 
@@ -3652,13 +4100,22 @@ export class Chart {
             this.options.crosshair.mode,
             this.options.crosshair.doNotSnapToHiddenSeriesIndices,
         );
-        const y = snapped === null ? point.y : snapped;
+
+        // Past the data the crosshair follows the pointer when asked (crosshair.beyondData): its own bar, beyond
+        // the newest or before the oldest, not the end bar it would otherwise stick to.
+        const logical = FULL_BUILD && this.options.crosshair.beyondData
+            ? Math.round(this.timeScale.xToIndex(point.x))
+            : index;
+
+        // There is no bar under a crosshair past the data for a magnet to snap to, so its horizontal line stays at
+        // the pointer: snapped to the end bar's close, it read that bar's price at a time with no bar.
+        const y = snapped === null || (FULL_BUILD && logical !== index) ? point.y : snapped;
 
         const focus = this.options.crosshair.dimOtherSeries
             ? seriesUnderPointer(pane, index, point.y, FOCUS_REACH)
             : null;
 
-        this.crosshair = { index, y, x: point.x, pane };
+        this.crosshair = { index, logical, y, x: point.x, pane };
 
         // The data canvas only repaints when the focus actually changes — the
         // crosshair moves on every pointer event and redrawing the series with
@@ -3710,6 +4167,11 @@ export class Chart {
 
     clearCrosshair() {
         this.releaseFocus();
+        // A crosshair a finger left up is put away with it: left held with nothing on screen, the next swipe moved a
+        // crosshair back in instead of scrolling the chart.
+        if (FULL_BUILD) {
+            this.pointer.held = false;
+        }
 
         if (! this.crosshair) {
             return;
@@ -3725,6 +4187,14 @@ export class Chart {
         // one inside a guard on the other leaves a chart dimmed with nothing on
         // it to explain why — until something unrelated forces a repaint.
         this.releaseFocus();
+
+        // Whatever hid it (the mouse a phone makes up leaving the chart on a tap elsewhere, the finger tracking off
+        // the plot), a crosshair a finger left up is no longer held: kept held with nothing shown, the next swipe
+        // brought a crosshair back instead of scrolling the chart. A finger still down sets it again as it lifts
+        // (endTracking), from whether the crosshair is still showing then.
+        if (FULL_BUILD) {
+            this.pointer.held = false;
+        }
 
         if (! this.crosshair) {
             return;
@@ -3845,6 +4315,12 @@ export class Chart {
             this.pointer.snapshot = null;
         }
 
+        this.pointer.panning = false;
+        // The full build's only: the light one, sized for a page's small charts, leaves it out.
+        this.pointer.priceSnapshot = FULL_BUILD && region === 'plot' && this.options.handleScroll.pressedMouseMoveVertical
+            ? priceSnapshot(this.pointer.scale ?? pane)
+            : null;
+
         if (region !== 'plot') {
             event.preventDefault();
         }
@@ -3888,6 +4364,25 @@ export class Chart {
     handleWheel(event) {
         const { handleScale, handleScroll } = this.options;
 
+        // A trackpad's sideways swipe moves through time, as TradingView's does; up and down zooms. Only on a chart
+        // that is panned (a drag scrolls it too) and only while it moves: on any other chart, or at an edge it is
+        // held to, the swipe is the page's, and the browser's back-swipe works over it as it always did.
+        const delta = wheelPixels(event, this.plot.right - this.plot.left, this.plot.bottom - this.plot.top);
+
+        if (handleScroll.mouseWheel && handleScroll.pressedMouseMove && Math.abs(delta.x) > Math.abs(delta.y)) {
+            const before = this.timeScale.rightOffset;
+
+            this.timeScale.scrollBy(-delta.x);
+
+            if (this.timeScale.rightOffset !== before) {
+                event.preventDefault();
+                this.autoFit = false;
+                this.scheduleRender();
+
+                return;
+            }
+        }
+
         if (handleScale.mouseWheel) {
             const step = wheelZoomStep(event);
 
@@ -3914,7 +4409,7 @@ export class Chart {
 
         if (handleScroll.mouseWheel) {
             event.preventDefault();
-            this.scrollBy(-event.deltaX || -event.deltaY);
+            this.scrollBy(-delta.x || -delta.y);
         }
     }
 
@@ -3927,12 +4422,28 @@ export class Chart {
         if (event.touches.length === 1) {
             const touch = event.touches[0];
 
+            // The crosshair left up by a long press (onNextTap, TradingView's own): this finger moves it, the chart
+            // holds still under it; a tap that does not move puts it away (endTracking).
+            if (FULL_BUILD && this.pointer.held) {
+                this.pointer.tracking = true;
+                this.pointer.heldTap = { x: touch.clientX, y: touch.clientY, moved: false };
+                this.pointer.touch = { clientX: touch.clientX, clientY: touch.clientY };
+
+                return;
+            }
+
             this.pointer.lastX = touch.clientX;
             this.pointer.pinchDistance = 0;
             this.pointer.touchSpeed = 0;
             this.pointer.touch = { clientX: touch.clientX, clientY: touch.clientY };
+            this.beginTouchDrag(touch);
 
-            if (this.options.trackingMode) {
+            // Only over the plot. A finger on the price or time axis stretches it (beginTouchDrag) where the chart
+            // allows that, and is otherwise the page's: held there it neither showed a reading (the crosshair is the
+            // plot's) nor stretched the axis, and lifting it left the chart held with nothing on it.
+            const region = this.regionAt(this.localPoint(touch));
+
+            if (this.options.trackingMode && region !== 'price' && region !== 'time') {
                 this.longPress.start({ x: touch.clientX, y: touch.clientY });
             }
 
@@ -3985,12 +4496,35 @@ export class Chart {
             // the bar being read slides out from under the reading.
             if (this.pointer.tracking) {
                 event.preventDefault();
+
+                // Over the crosshair left up, a finger that has not moved yet may be a tap: the crosshair waits.
+                if (FULL_BUILD) {
+                    const tap = this.pointer.heldTap;
+
+                    if (tap && ! tap.moved && Math.hypot(touch.clientX - tap.x, touch.clientY - tap.y) < TAP_SLOP) {
+                        return;
+                    }
+
+                    if (tap) {
+                        tap.moved = true;
+                    }
+                }
+
                 this.trackTouch(touch);
 
                 return;
             }
 
             this.longPress.move({ x: touch.clientX, y: touch.clientY });
+
+            // A finger on the price or time axis stretches it, as the mouse does, where the chart asked for it
+            // (beginTouchDrag): up and down the prices' scale.
+            if (FULL_BUILD && (this.pointer.mode === 'price' || this.pointer.mode === 'time')) {
+                event.preventDefault();
+                this.handleDragMove(touch);
+
+                return;
+            }
 
             if (handleScroll.horzTouchDrag) {
                 const delta = x - this.pointer.lastX;
@@ -4000,7 +4534,59 @@ export class Chart {
                 this.pointer.lastX = x;
                 this.pointer.touchSpeed = delta;
             }
+
+            // Up and down move the prices with the finger too, as the mouse's do (past the same few pixels, so a
+            // sideways swipe that is not quite level does not switch the scale's fitting off).
+            const snapshot = FULL_BUILD && handleScroll.vertTouchDrag ? this.pointer.priceSnapshot : null;
+
+            if (snapshot) {
+                const y = this.localPoint(touch).y;
+
+                if (this.pointer.panning || Math.abs(y - this.pointer.startY) > VERTICAL_PAN_DEAD_ZONE) {
+                    event.preventDefault();
+                    this.pointer.panning = true;
+                    panPrice(snapshot, y - this.pointer.startY);
+                    this.scheduleRender();
+                }
+            }
         }
+    }
+
+    /**
+     * A finger down, read as a mouse press is (handlePointerDown): where it is (the plot, an axis), the price scale
+     * as it was, for an axis stretched or the prices moved up and down from there.
+     *
+     * @param {Touch} touch
+     */
+    beginTouchDrag(touch) {
+        if (! FULL_BUILD) {
+            return;
+        }
+
+        const point = this.localPoint(touch);
+        const region = this.regionAt(point);
+        const pane = this.paneAt(point.y);
+
+        // An axis is stretched by a finger only where the chart says so (handleScale.axisTouchDrag), apart from the
+        // mouse's axisPressedMouseMove: a page's chart that lets the mouse stretch its prices still leaves a thumb
+        // on its axis to scroll the page (the financials' charts), not to distort the chart under it.
+        const axis = (region === 'price' || region === 'time')
+            && this.options.handleScale.axisTouchDrag === true && this.axisDragEnabled(region)
+            ? region
+            : null;
+
+        this.pointer.mode = axis;
+        this.pointer.pane = pane;
+        this.pointer.scale = this.scaleAtX(pane, point.x);
+        this.pointer.startX = point.x;
+        this.pointer.startY = point.y;
+        this.pointer.panning = false;
+        this.pointer.snapshot = axis === 'price'
+            ? { min: this.pointer.scale.priceScale.min, max: this.pointer.scale.priceScale.max }
+            : axis === 'time' ? { barSpacing: this.timeScale.barSpacing } : null;
+        this.pointer.priceSnapshot = region === 'plot' && this.options.handleScroll.pressedMouseMoveVertical
+            ? priceSnapshot(this.pointer.scale ?? pane)
+            : null;
     }
 
     /**
@@ -4025,7 +4611,27 @@ export class Chart {
 
         this.pointer.tracking = false;
 
-        if (this.options.trackingMode?.exitMode === 'onTouchEnd') {
+        const exitMode = this.options.trackingMode?.exitMode;
+
+        if (FULL_BUILD) {
+            const tap = this.pointer.heldTap;
+
+            this.pointer.heldTap = null;
+
+            // Left up when the finger lifts, until a tap; that tap (no move) puts it away. A finger lifted where the
+            // crosshair is not showing (tracked off the plot) leaves nothing up to hold.
+            if (exitMode === 'onNextTap') {
+                this.pointer.held = ! (tap && ! tap.moved) && this.crosshair !== null;
+
+                if (! this.pointer.held) {
+                    this.handlePointerLeave();
+                }
+
+                return;
+            }
+        }
+
+        if (exitMode === 'onTouchEnd') {
             this.handlePointerLeave();
         }
     }
@@ -4041,10 +4647,21 @@ export class Chart {
 
     handleTouchEnd() {
         this.pointer.pinchDistance = 0;
+        // The finger's axis stretch or price move ends with it.
+        this.pointer.mode = null;
+        this.pointer.snapshot = null;
+        this.pointer.priceSnapshot = null;
+        this.pointer.panning = false;
 
         const wasTracking = this.pointer.tracking;
+        const wasHeld = FULL_BUILD && this.pointer.held;
 
         this.endTracking();
+
+        // A finger that left the crosshair up, or put it away: the mouse the phone makes up for it is not a hover.
+        if (FULL_BUILD && (wasHeld || this.pointer.held)) {
+            this.pointer.touchedAt = Date.now();
+        }
 
         if (FULL_BUILD) {
             // A flick that ended in a reading is not a flick. Carrying the
@@ -4093,6 +4710,9 @@ export class Chart {
 
                 this.scheduleRender();
             },
+            // Whether the scale is fitting itself: a drag of the axis or of the plot up or down stops it, a
+            // double-click on the axis starts it again. Asked by a toolbar whose "auto" button shows it.
+            isAutoScale: () => record.autoScale !== false,
         };
     }
 

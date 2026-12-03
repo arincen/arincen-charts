@@ -70,6 +70,7 @@ export class TimeScale {
      */
     setPoints(timestamps) {
         const previousLast = this.lastIndex;
+        const previousLastTime = previousLast >= 0 ? this.points[previousLast] : null;
         const wasAtTheEdge = this.lastBarVisible();
 
         this.points = timestamps;
@@ -78,7 +79,15 @@ export class TimeScale {
             return;
         }
 
-        const arrived = this.lastIndex - previousLast;
+        // Only bars after the previous newest arrived. Older bars put in on the left (a page of history) are not
+        // arrivals: counted as such, a reader scrolled back was moved by every page, and one who had dragged past
+        // the oldest bar stayed on blank space however much history came in.
+        let arrived = 0;
+
+        for (let index = timestamps.length - 1; index >= 0 && timestamps[index] > previousLastTime; index--) {
+            arrived++;
+        }
+
         const shifting = this.options.shiftVisibleRangeOnNewBar !== false && wasAtTheEdge;
 
         if (arrived > 0 && ! shifting) {
@@ -421,7 +430,18 @@ export class PriceScale {
         this.hasRange = false;
     }
 
-    setRange(min, max) {
+    /**
+     * @param {number} min
+     * @param {number} max
+     * @param {boolean} [floorAtZero]  an automatic range over prices none of which is below zero: its bottom margin
+     *        never reaches below zero (bottomMargin)
+     * @param {number} [lineRoom]  pixels a line drawn along the lowest price needs under it to be drawn whole, kept
+     *        however close to zero that price is (bottomMargin); 0 where nothing but columns reaches the bottom
+     */
+    setRange(min, max, floorAtZero = false, lineRoom = 0) {
+        this.floorAtZero = floorAtZero && min >= 0;
+        this.lineRoom = lineRoom;
+
         if (! Number.isFinite(min) || ! Number.isFinite(max)) {
             this.min = 0;
             this.max = 1;
@@ -455,7 +475,36 @@ export class PriceScale {
     }
 
     get innerBottom() {
-        return this.bottom - (this.bottom - this.top) * this.options.scaleMargins.bottom;
+        return this.bottom - (this.bottom - this.top) * this.bottomMargin();
+    }
+
+    /**
+     * The room under the lowest price, a share of the height. Over prices none of which is below zero, it reaches
+     * down to zero at most: a stock's whole history (MSFT's months, AAPL's from $0.12 in 1980) had its axis
+     * labelled -50.00 and -0.10, prices it never had. Prices far from zero keep the whole margin. A range the
+     * reader has dragged to is theirs, below zero or not.
+     *
+     * Never less than the few pixels a line along the lowest price needs (lineRoom, from setRange), though: a line
+     * whose lowest value is 0 (a dividend not paid, a debt paid off, a buyback skipped on the financials' charts)
+     * otherwise sat on the plot's bottom edge, half of it cut off. A few pixels hold no label below zero. Columns
+     * (a histogram, volume) and candles, filled down to their level rather than stroked across it, ask for none:
+     * columns stand on the bottom edge as TradingView's volume does.
+     *
+     * @return {number}
+     */
+    bottomMargin() {
+        const margin = this.options.scaleMargins.bottom;
+
+        if (! this.floorAtZero || ! (this.max > 0) || (FULL_BUILD && (this.options.mode || this.options.invertScale))) {
+            return margin;
+        }
+
+        // The margin m that puts zero on the bottom edge: min − (max − min)·m / (1 − top − m) = 0.
+        const atZero = (this.min * (1 - this.options.scaleMargins.top)) / this.max;
+        const height = this.bottom - this.top;
+        const forLine = this.lineRoom > 0 && height > 0 ? this.lineRoom / height : 0;
+
+        return Math.min(margin, Math.max(0, atZero, forLine));
     }
 
     /**

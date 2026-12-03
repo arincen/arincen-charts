@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attributionStyle, ATTRIBUTION_URL } from '../src/mark.js';
+import { attributionStyle, placeAttributionMark, ATTRIBUTION_URL } from '../src/mark.js';
 import { chartDefaults } from '../src/options.js';
 
 const layout = { fontFamily: 'Helvetica', textColor: '#191919' };
@@ -14,37 +14,47 @@ test('the mark is on by default', () => {
     assert.equal(chartDefaults().layout.attributionLogo, true);
 });
 
-test('it anchors where the reader starts', () => {
-    assert.match(attributionStyle(layout, 'en'), /left:8px/);
-    assert.match(attributionStyle(layout, 'en-GB'), /left:8px/);
-    assert.match(attributionStyle(layout, 'ar'), /right:8px/);
-    assert.match(attributionStyle(layout, 'ar-SA'), /right:8px/);
-    assert.match(attributionStyle(layout, 'he'), /right:8px/);
+// Bottom left in every language, as TradingView's: on the right in Arabic it sat under the price scale's buttons. So
+// the page's language is not an input at all.
+test('it sits bottom left, and never sets both sides, which would stretch it across the chart', () => {
+    const style = attributionStyle(layout);
+
+    assert.match(style, /(^|;)left:8px/);
+    assert.doesNotMatch(style, /(^|;)right:/);
 });
 
-test('an unknown or missing language falls back to left', () => {
-    for (const lang of ['', undefined, null, 'zz']) {
-        assert.match(attributionStyle(layout, lang), /left:8px/);
-    }
+test('it sits the given distance above the bottom, never closer than six pixels', () => {
+    assert.match(attributionStyle(layout, 30), /bottom:30px/);
+    assert.match(attributionStyle(layout, 2), /bottom:6px/);
+    assert.match(attributionStyle(layout), /bottom:6px/);
 });
 
-test('it never sets both sides, which would stretch it across the chart', () => {
-    for (const lang of ['en', 'ar']) {
-        const style = attributionStyle(layout, lang);
+test('placing the mark does not read the document\'s language', () => {
+    let langRead = false;
+    const previous = globalThis.document;
+    globalThis.document = { documentElement: { get lang() { langRead = true; return 'ar'; } } };
 
-        assert.ok(! (/(^|;)left:/.test(style) && /(^|;)right:/.test(style)));
+    try {
+        const mark = { style: { cssText: '' } };
+
+        placeAttributionMark(mark, layout, 20);
+
+        assert.match(mark.style.cssText, /bottom:20px/);
+        assert.equal(langRead, false, 'the language was read for a placement that does not depend on it');
+    } finally {
+        globalThis.document = previous;
     }
 });
 
 test('it takes the chart s own type and colour rather than imposing its own', () => {
-    const style = attributionStyle({ fontFamily: 'Georgia', textColor: '#abcdef' }, 'en');
+    const style = attributionStyle({ fontFamily: 'Georgia', textColor: '#abcdef' });
 
     assert.match(style, /Georgia/);
     assert.match(style, /color:#abcdef/);
 });
 
 test('it is positioned absolutely, so it cannot push the chart around', () => {
-    assert.match(attributionStyle(layout, 'en'), /position:absolute/);
+    assert.match(attributionStyle(layout), /position:absolute/);
 });
 
 /* ------------------------------------------------------------ where it goes */

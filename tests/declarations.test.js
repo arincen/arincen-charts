@@ -39,6 +39,7 @@ const SURFACE = {
         'createPriceLine', 'priceToCoordinate', 'coordinateToPrice', 'barsInLogicalRange',
         'dataByIndex', 'priceFormatter', 'subscribeDataChanged', 'pop', 'seriesOrder', 'setSeriesOrder',
     ],
+    'the price scale': ['applyOptions', 'options', 'width', 'setAutoScale', 'isAutoScale'],
     'the chart': [
         'addSeries', 'removeSeries', 'resize', 'remove', 'timeScale', 'priceScale',
         'subscribeCrosshairMove', 'subscribeClick', 'subscribeDblClick', 'autoSizeActive',
@@ -52,6 +53,29 @@ for (const [area, members] of Object.entries(SURFACE)) {
         const missing = members.filter((member) => ! types.includes(`} ${member}`));
 
         assert.deepEqual(missing, [], `undeclared, so a typed caller cannot see them: ${missing.join(', ')}`);
+    });
+}
+
+/**
+ * Every option the chart has a default for is declared on its typedef: `crosshair.beyondData` and
+ * `handleScroll.pressedMouseMoveVertical` worked, documented, with the declarations saying neither existed.
+ */
+const OPTION_TYPEDEFS = {
+    crosshair: 'CrosshairOptions',
+    handleScroll: 'HandleScrollOptions',
+    handleScale: 'HandleScaleOptions',
+    timeScale: 'TimeScaleOptions',
+    rightPriceScale: 'PriceScaleOptions',
+};
+
+for (const [group, typedef] of Object.entries(OPTION_TYPEDEFS)) {
+    test(`every ${group} option is declared on ${typedef}`, async () => {
+        const { chartDefaults } = await import('../src/options.js');
+        const block = types.match(new RegExp(`@typedef \\{Object\\} ${typedef}\\b([\\s\\S]*?)\\*/`))?.[1] ?? '';
+        const missing = Object.keys(chartDefaults()[group]).filter((option) => ! block.includes(`[${option}]`));
+
+        assert.notEqual(block, '', `${typedef} is not declared`);
+        assert.deepEqual(missing, [], `undeclared on ${typedef}: ${missing.join(', ')}`);
     });
 }
 
