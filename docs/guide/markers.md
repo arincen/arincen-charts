@@ -150,7 +150,7 @@ chart.timeScale().fitContent();
 | `lineVisible` | `true` | `false` gives an axis label and no rule |
 | `axisLabelVisible` | `true` | the tag on the price scale |
 | `axisLabelColor` / `axisLabelTextColor` | from `color` | |
-| `title` | `''` | drawn at the left end of the line |
+| `title` | `''` | on a tag beside the line's price label; at the line's left end when `axisLabelVisible` is `false` |
 
 They are live objects:
 

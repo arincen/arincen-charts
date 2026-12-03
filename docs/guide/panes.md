@@ -121,6 +121,14 @@ handle that does nothing is worse than the bare line:
 createChart(container, { layout: { panes: { enableResize: false } } });   // no grip drawn
 ```
 
+A pane is never dragged smaller than two and a half lines of text. A chart that
+writes each pane's name and buttons over it needs more room than that, so it
+asks for it:
+
+```js
+createChart(container, { layout: { minPaneHeight: 60 } });   // CSS pixels
+```
+
 ## The pane API
 
 ```js

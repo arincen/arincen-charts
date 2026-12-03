@@ -433,6 +433,7 @@ there is no caller to throw to.
 | `layout.panes.enableResize` | `true` | **full build** — draggable pane dividers |
 | `layout.panes.separatorColor` | `'#E0E3EB'` | **full build** |
 | `layout.panes.separatorHoverColor` | `'rgba(178, 181, 189, 0.2)'` | **full build** |
+| `layout.minPaneHeight` | two and a half lines of text | **full build** — the least a pane is dragged to, in CSS pixels; a smaller number keeps the two and a half lines. For a chart that writes each pane's name and buttons over it |
 
 ### Background
 
@@ -617,7 +618,7 @@ width and the crosshair does not.
 
 | option | default | |
 |---|---|---|
-| `handleScroll.mouseWheel` | `true` | wheel scrolls the chart horizontally |
+| `handleScroll.mouseWheel` | `true` | wheel scrolls the chart horizontally; a trackpad's sideways swipe scrolls through time, only while the chart can still move, so at an edge the browser's back-swipe still works |
 | `handleScroll.pressedMouseMove` | `true` | drag the plot to pan |
 | `handleScroll.pressedMouseMoveVertical` | `false` | full build only: dragging the plot up or down moves the prices with the pointer and stops the price scale fitting itself, as on TradingView; double-click the price axis to fit again. A drag of under 8px up or down does not count |
 | `handleScroll.horzTouchDrag` | `true` | |
@@ -646,9 +647,14 @@ chart.timeScale().fitContent();
 | `handleScale.mouseWheel` | `true` | ⌘/ctrl + wheel, and trackpad pinch |
 | `handleScale.pinch` | `true` | touch pinch |
 | `handleScale.axisPressedMouseMove` | `true` | drag an axis to stretch it |
+| `handleScale.axisTouchDrag` | `false` | **full build** — a finger on an axis stretches it, as `axisPressedMouseMove` lets the mouse |
 | `handleScale.axisDoubleClickReset` | `true` | double-click an axis to reset it |
 
 `handleScale: false` switches the group off.
+
+`axisTouchDrag` is off unless you set it to `true`, even where the mouse may
+stretch the axes: on a chart in the middle of a page, a thumb on the axis is
+usually scrolling the page. Switch it on for a chart that fills the screen.
 
 `axisPressedMouseMove` also accepts `{ time: true, price: false }` when you
 want one axis draggable and the other fixed.
