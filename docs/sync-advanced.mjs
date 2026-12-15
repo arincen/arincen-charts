@@ -45,6 +45,11 @@ const PAGE_OF = Object.fromEntries(ADVANCED_PAGES.map((one) => [one.file.replace
 export function sitePage(text) {
     const titleOf = Object.fromEntries(ADVANCED_PAGES.map((one) => [one.page, one.text]));
     const linked = text.replace(/\[([^\]]*)\]\(([^)\s]+)\)/g, (whole, label, target) => {
+        // The README's links to these very pages on the docs site (absolute, so they work on npm too): kept in the site.
+        const own = target.match(/^https:\/\/docs\.arincen\.com\/charts\/advanced\/([a-z-]*)(#[^)]*)?$/);
+        if (own) {
+            return `[${label}](./${own[1]}${own[2] ?? ''})`;
+        }
         if (/^(https?:|mailto:|#)/.test(target)) {
             return whole;
         }

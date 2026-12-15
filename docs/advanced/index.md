@@ -85,13 +85,15 @@ const myDatafeed = {
 };
 ```
 
-Two more are optional, from your own data where you have it: `getCompanyEvents` (dividends and splits along the time axis, a fair value) and `getFundamentals` (a company's figures as indicators). See [Your data (datafeed)](./datafeed).
+Two more are optional, from your own data where you have it: `getCompanyEvents` (dividends and splits along the time axis, a fair value) and `getFundamentals` (a company's figures as indicators). See [the datafeed](./datafeed).
 
 ## Try it
 
 The demo (in our repository, sent on request; not inside the installed package) has a page with a made-up datafeed (fictional instruments, seeded random prices, a tick a second; no request to any server). Build the package, serve the `packages/` folder (`python3 -m http.server` in it) and open `/arincen-charts-pro/demo/`.
 
 ## Documentation
+
+On [docs.arincen.com/charts/advanced](./), and in this package's `docs` folder:
 
 - [Getting started](./getting-started)
 - [The datafeed](./datafeed)
@@ -100,7 +102,9 @@ The demo (in our repository, sent on request; not inside the installed package) 
 - [Features you can turn on and off](./features)
 - [White label: colours, font, logo, words](./white-label)
 - [Your licence key](./licence)
+- [Trading](./trading)
+- [The MetaTrader bridge](./trading-bridge)
 
 ## Licence
 
-Commercial: see [LICENSE](https://en.arincen.com/arincen-charts/advanced/terms). The free use is for public websites with the Arincen Charts mark and link kept; white label and trading need a licence key. Third-party notices are in [NOTICE](https://www.npmjs.com/package/@arincen/advanced-charts?activeTab=code).
+Commercial: see [LICENSE](https://en.arincen.com/arincen-charts/advanced/terms) (in this package too). The free use is for public websites with the Arincen Charts mark and link kept; white label and trading need a licence key. Third-party notices are in the package's NOTICE file.
