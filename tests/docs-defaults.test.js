@@ -202,8 +202,9 @@ function claimed(cell) {
  * localization page saying `#191919` long after the value had changed — the
  * exact rot this test exists to stop, in a file it was not looking at.
  */
+// advanced/ documents @arincen/advanced-charts, not this library's defaults: docs-advanced.test.js checks it.
 const PAGES = readdirSync(docsRoot, { recursive: true })
-    .filter((entry) => String(entry).endsWith('.md'))
+    .filter((entry) => String(entry).endsWith('.md') && ! String(entry).startsWith('advanced/'))
     .map(String);
 
 /** @returns {{page: string, line: number, name: string, value: unknown}[]} */

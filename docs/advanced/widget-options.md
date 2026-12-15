@@ -1,0 +1,144 @@
+---
+editLink: false
+---
+
+<!-- Made by packages/arincen-charts-docs/sync-advanced.mjs from @arincen/advanced-charts' own docs: edit those, then run it. -->
+
+# Widget options and methods
+
+```js
+const widget = createChartWidget(container, options);
+```
+
+`container` is the element to draw in (give it a height). `createChartWidget` throws at once when the element, the engine or a datafeed method is missing.
+
+## Options
+
+| Option | | |
+|---|---|---|
+| `engine` | required | the full build of the engine: `import * as engine from '@arincen/charts/full'` |
+| `datafeed` | required | your data: [Your data (datafeed)](./datafeed) |
+| `symbol` | required | the instrument to open with, as your `resolveSymbol` knows it |
+| `resolution` | `'1D'` | `'1'`, `'5'`, `'15'`, `'30'`, `'60'`, `'240'`, `'1D'`, `'1W'`, `'1M'` |
+| `theme` | `'light'` | `'light'` or `'dark'` |
+| `locale` | `'en'` | the reader's language; a right-to-left one (`'ar'`) lays the widget out right to left |
+| `words` | | the reader's language's dictionary: `import ar from '@arincen/advanced-charts/words/ar'` |
+| `translations` | | your own words over ours, by path: `{ indicators: 'Studies' }` ([Your colours and brand](./white-label)) |
+| `style` | | `{ light, dark, font, shape }`: colour and shape tokens ([Your colours and brand](./white-label)) |
+| `features` | | `{ enabled: [], disabled: [] }`: parts on and off ([Features on and off](./features)) |
+| `storage` | the browser's | where drawings, layouts and settings are kept: `{ get, set, remove }` ([Where layouts are kept](./storage)) |
+| `id` | the box's `id` | this widget's own name in the browser's storage. With several widgets on one page, give each an `id` (or its box an `id`): each then keeps its own indicators, layouts and drawings |
+| `licenceKey` | | your licence key; `licenseKey` is read too ([Your licence key](./licence)) |
+| `brand` | | `{ name, logo, url }`: your own mark, with a white-label licence and `branding` off |
+| `broker` | | your broker connection, for trading (needs a trading licence): `createPaperBroker`, `createTradingViewBroker`, `createCTraderBroker`, `createMtBridgeBroker`, or your own (`checkBroker` says what it lacks) |
+| `trading` | | trading's own settings: `{ symbolOf, oneClick, defaultQty, instruments, feedPrices, notifications, dictionaries }` (see the trading docs) |
+| `currencyFlag` | | `(code) => url`: a currency's flag (an image URL) for the price scale's currency button and its menu, as arincen.com's; with none, codes and names only |
+| `onAlert` | | `({ symbol, price }) => void`: called by the bell in the top bar; with none there is no bell |
+| `colors` | | `{ up, down, upVolume, downVolume, line }`: the candles' and volume's colours; the reader's own choices in the settings window go over them. `line` is the line of closes drawn where your feed has no opens |
+| `chartType` | candles | how the bars are drawn on a first visit (`CHART_TYPES`) |
+| `indicators` | | what a first visit opens with: `[{ id: 'rsi', inputs: { length: 14 } }]` (ids from `INDICATORS`) |
+| `timeZone` | UTC | the clock for an instrument whose `session` is null (crypto, forex); one with a session is drawn on its exchange's clock |
+| `chartOptions` | | the engine's own options, passed to its `createChart` as they are (`layout`, `grid`, `crosshair`…). With a free licence the mark stays: `layout.attributionLogo` is set on, `layout.attributionOffset` is left out, and a `layout.fontFamily` or `textColor` carrying more CSS (`;`, `{`, `!important`, `url(`) is left out |
+
+`chartType` and `indicators` are a first visit's: once the reader has changed the chart, what they left is put back (the `autosave` feature).
+
+## Methods and properties
+
+| | |
+|---|---|
+| `widget.setSymbol(symbol)` | open another instrument |
+| `widget.setResolution(resolution)` | change the resolution |
+| `widget.setTheme('light' \| 'dark')` | switch theme, with your colours for it |
+| `widget.theme()` | the theme now |
+| `widget.on(event, handler)` | listen to an event (below); returns the function that stops listening |
+| `widget.run(name, ...args)` | run one of the widget's commands (below) |
+| `widget.commands()` | the names of the commands this widget has (a command's control may be off) |
+| `widget.ready` | a Promise that settles with the licence once the key is read |
+| `widget.licence()` | the licence now: `{ valid, plan, grants, reason?, expires?, … }` |
+| `widget.features()` | the names of the features on now |
+| `widget.agent` | the chart for your own AI (below) |
+| `widget.chart` | the active chart itself (with several on the screen, the one pressed last), for anything the widget has no button for |
+| `widget.charts()` | every chart on the screen, the first first |
+| `widget.setLayout(name)` | charts on the screen: `'1'`, `'2v'` (two side by side), `'2h'` (one above the other), `'4'` |
+| `widget.layout()` | the layout of charts now |
+| `widget.destroy()` | take the widget away: its controls, the chart, its live prices, its menus |
+
+Language is chosen when the widget is made: for another, destroy it and make it again with the new `locale` and `words`.
+
+## Commands
+
+`widget.run(name, ...args)` does what the widget's own buttons do, so your own buttons can do it too. A command whose control is turned off (its feature) is not there; `widget.commands()` lists what is.
+
+| Command | |
+|---|---|
+| `openSymbolSearch()` | the symbol search window |
+| `openCompare()` | the compare window |
+| `openIndicators()` | the indicator picker |
+| `openSettings()` | the chart settings window |
+| `openIndicatorSettings(indicator)` | one indicator's settings (an indicator from `widget.chart.indicators()`) |
+| `openDrawingSettings(drawing)` | one drawing's settings (a drawing from `widget.chart.drawings()`) |
+| `openLayouts(anchor?)` | the layouts menu, opened by an element of yours (else by the top bar's layouts button, or the widget's corner) |
+| `toggleObjectTree()` | the object tree panel, open or closed |
+| `toggleReplay()` | bar replay, on or off |
+| `toggleFullscreen()` | full screen, on or off |
+| `screenshot(how)` | a picture of the chart: `'download'` (the default), `'copy'` (to the clipboard), `'open'` (in a new tab), `'canvas'` (returns the canvas, for you to use) |
+| `showRange(range)` | `'1D'`, `'5D'`, `'1M'`, `'3M'`, `'6M'`, `'YTD'`, `'1Y'`, `'5Y'`, `'All'` |
+| `goToDate(day)` | a day, `'2024-03-15'`: centred on the chart, its history loaded back to it |
+| `openChartMenu(at)` | the chart's menu at `{ x, y }`, pixels inside the chart |
+| `openScaleMenu(at)` | the price scale's menu (reset, auto, invert, the scale's modes, the lines it shows) at `{ x, y }` on the page |
+
+## Events
+
+`widget.on(event, handler)`:
+
+| Event | Handler gets |
+|---|---|
+| `licence` | the licence, once the key is read |
+| `symbol` | the chart opened another instrument |
+| `loading` | bars are loading, or have loaded |
+| `indicators` | the indicators changed |
+| `drawings` | the drawings changed |
+| `chartType` | the chart type changed |
+| `currency` | the prices are shown in another currency |
+| `activeChart` | another chart of the screen became the active one (its index) |
+| `crosshair` | the crosshair moved |
+| `compares` | the compared instruments changed |
+| `replay` | bar replay's state changed |
+| `error` | the chart could not do something (a page of bars that failed, …) |
+| `chartSettings` | the reader applied the settings window |
+| `layout` | a layout was saved or opened: `{ id, name }` |
+| `screenshot` | a picture was taken: `{ how, name }` |
+| `notice` | a short message the widget would show the reader ("Layout saved", "Image copied") |
+| `agent` | `widget.agent.run` ran actions: `{ actions }` |
+
+## The chart for your own AI: `widget.agent`
+
+Your own model (any provider) can read what the reader sees and change the chart, through one tool. We run no model and call no server: you send what `read()` gives and the tool to your model with the reader's question, and hand its answer to `run()`.
+
+```js
+const { agent } = widget;
+
+const reply = await yourModel({
+    system: `${yourInstructions}\n\n${agent.guide}`,
+    tools: [agent.tool],                       // JSON schema: Anthropic's input_schema; for OpenAI pass it as `parameters`
+    messages: [{ role: 'user', content: `${question}\n\nChart: ${JSON.stringify(agent.read())}\n\nCatalog: ${JSON.stringify(agent.catalog())}` }],
+});
+
+const result = await agent.run(reply.toolInput);   // { ok, problems, done }
+```
+
+| | |
+|---|---|
+| `agent.read()` | what is on the chart now, as JSON: the instrument, timeframe, the bars on screen, the last price, the indicators (with their `uid`) and drawings |
+| `agent.tool` | the tool definition, `chart_actions` (also exported as `AGENT_TOOL`) |
+| `agent.guide` | a few lines for the model's system prompt (`AGENT_GUIDE`) |
+| `agent.catalog()` | what the model may use: indicator ids, chart types, resolutions, ranges, drawing tools (fundamentals only when your feed has `getFundamentals` and the feature is on) |
+| `agent.run(actions)` | the model's actions (the tool call's input, or its `actions`), at most six. All are checked first: if any is wrong none runs, and `problems` says why. Then they run in order |
+
+The action types are `ACTION_TYPES` (exported): add, remove or change an indicator; levels, a channel or Fibonacci drawn from the bars on screen; resolution, range, chart type, scale; compare; clear; draw with a drawing tool (placed on the chart's own swings); go to a date; lock, hide or undo drawings; the magnet; replay from a day.
+
+`createChartAgent` is exported for those who build the agent around their own controls.
+
+## The chart itself
+
+`widget.chart` is the advanced chart's own handle (`createAdvancedChart`), for what the widget has no button for: `widget.chart.symbol()`, `widget.chart.bars()`, `widget.chart.indicators()`, `widget.chart.addIndicator(id, inputs)`, `widget.chart.drawings()`, `widget.chart.layout()`. Its methods are in `dist/types/chart.d.ts`; they may change between minor versions more than the widget's.

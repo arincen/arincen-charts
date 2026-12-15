@@ -28,7 +28,8 @@ const docsRoot = fileURLToPath(new URL('../docs', import.meta.url));
 
 function markdown(directory) {
     return readdirSync(directory).flatMap((entry) => {
-        if (['node_modules', '.vitepress', 'dist'].includes(entry)) {
+        // advanced/ documents @arincen/advanced-charts, not this library: docs-advanced.test.js checks it.
+        if (['node_modules', '.vitepress', 'dist', 'advanced'].includes(entry)) {
             return [];
         }
 

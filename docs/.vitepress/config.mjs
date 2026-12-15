@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitepress';
 import { fileURLToPath } from 'node:url';
+import { ADVANCED_PAGES } from '../sync-advanced.mjs';
 
 /**
  * The docs site, served from docs.arincen.com/charts.
@@ -83,9 +84,18 @@ export default defineConfig({
             { text: 'Plugins', link: '/plugins/', activeMatch: '/plugins/' },
             { text: 'Recipes', link: '/recipes/', activeMatch: '/recipes/' },
             { text: 'API', link: '/api/', activeMatch: '/api/' },
+            { text: 'Advanced Charts', link: '/advanced/', activeMatch: '/advanced/' },
         ],
 
-        sidebar: [
+        // The free library's pages, and the Advanced Charts section (@arincen/advanced-charts) with a sidebar of its own.
+        sidebar: {
+            '/advanced/': [
+                {
+                    text: 'Advanced Charts',
+                    items: ADVANCED_PAGES.map((one) => ({ text: one.text, link: `/advanced/${one.page === 'index' ? '' : one.page}` })),
+                },
+            ],
+            '/': [
             {
                 text: 'Start',
                 items: [
@@ -173,7 +183,8 @@ export default defineConfig({
                     { text: 'Attribution and licence', link: '/attribution' },
                 ],
             },
-        ],
+            ],
+        },
 
         socialLinks: [
             { icon: 'github', link: 'https://github.com/arincen/arincen-charts' },
