@@ -705,7 +705,8 @@ export const BarSeries = {
         openVisible: true,
         thinBars: true,
     }),
-    lastValueColor: (options, point) => (
+    // A bar given its own colour (a bar coloured by the close before's) labels the axis in it, as a candle does.
+    lastValueColor: (options, point) => point?.color ?? (
         point && point.close >= point.open ? options.upColor : options.downColor
     ),
     draw(ctx, context) {
@@ -725,7 +726,7 @@ export const BarSeries = {
 
             const centre = crisp(timeScale.indexToX(index), ctx.lineWidth);
 
-            ctx.strokeStyle = point.close >= point.open ? options.upColor : options.downColor;
+            ctx.strokeStyle = point.color ?? (point.close >= point.open ? options.upColor : options.downColor);
             ctx.beginPath();
             ctx.moveTo(centre, priceScale.priceToY(point.high));
             ctx.lineTo(centre, priceScale.priceToY(point.low));

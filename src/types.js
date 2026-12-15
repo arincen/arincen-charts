@@ -170,8 +170,9 @@
  * @property {number} [minPaneHeight] the least a pane is dragged to, in CSS px (two and a half lines when less)
  * @property {string} [fontFamily]
  * @property {boolean} [attributionLogo] the wordmark; on by default, removable in one option
+ * @property {number} [attributionOffset] pixels more above the time axis for the wordmark (a row of the chart's own along the foot)
  * @property {'srgb'|'display-p3'} [colorSpace] passed to the canvas
- * @property {{separatorColor?: string, separatorHoverColor?: string, enableResize?: boolean}} [panes] full build only
+ * @property {{separatorColor?: string, separatorHoverColor?: string, separatorWidth?: number, enableResize?: boolean}} [panes] full build only
  */
 
 /**

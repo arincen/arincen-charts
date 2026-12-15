@@ -21,6 +21,9 @@ import { ICON_PATHS } from './mark-paths.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/** How strongly the mark shows: seen, not shouting (0.45 was missed, Bahaa, 5 Dec 2026); 0.9 under the pointer. */
+const MARK_OPACITY = 0.6;
+
 /**
  * Where the mark sends a reader who follows it.
  *
@@ -51,22 +54,69 @@ export const ATTRIBUTION_URL = 'https://en.arincen.com?utm_source=chart-badge';
  * auto), and the time axis, the prices and the scale do not turn round in
  * Arabic either.
  *
+ * A chart that draws its own marks along the foot of the prices (the advanced chart's event badges) lifts it clear of
+ * them with `layout.attributionOffset`, pixels more above the time axis (5 Dec 2026): hidden behind a row of badges, the
+ * mark was not seen at all.
+ *
  * @param {Object} layout the chart's layout options
  * @param {number} [offset] how far above the bottom edge to sit
  * @return {string}
  */
-export function attributionStyle(layout, offset = 6) {
+/**
+ * Whether a colour is light (a dark chart's text): '#rrggbb', '#rgb' or 'rgb(a)(…)'; unknown is not light.
+ *
+ * @param {string} color
+ * @return {boolean}
+ */
+export function isLightColor(color) {
+    const text = String(color ?? '').trim();
+    let rgb = null;
+    const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (hex) {
+        const full = hex[1].length === 3 ? [...hex[1]].map((digit) => digit + digit).join('') : hex[1];
+        rgb = [0, 2, 4].map((at) => parseInt(full.slice(at, at + 2), 16));
+    } else {
+        const parts = text.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+        rgb = parts ? parts.slice(1, 4).map(Number) : null;
+    }
+
+    return rgb !== null && (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 > 0.5;
+}
+
+/**
+ * The mark's colour: the chart's text colour, but white on a dark chart (Bahaa, 6 Dec 2026: "in dark, Arincen Charts
+ * should be white"), where the text's grey read as faded.
+ *
+ * @param {Object} layout
+ * @return {string}
+ */
+export function attributionColor(layout) {
+    return isLightColor(layout?.textColor) ? '#ffffff' : layout?.textColor;
+}
+
+/** How strongly the mark shows on a dark chart: white, read as white (60% of white read as grey). */
+const DARK_MARK_OPACITY = 0.85;
+
+/** The mark's resting opacity for the chart's colours. */
+export function attributionOpacity(layout) {
+    return isLightColor(layout?.textColor) ? DARK_MARK_OPACITY : MARK_OPACITY;
+}
+
+export function attributionStyle(layout, offset = 6, left = 8) {
+    const lifted = Number.isFinite(layout.attributionOffset) ? Math.max(0, layout.attributionOffset) : 0;
+
     return [
         'position:absolute',
-        `bottom:${Math.max(6, offset)}px`,
-        'left:8px',
+        `bottom:${Math.max(6, offset) + lifted}px`,
+        `left:${left}px`,
         'z-index:2',
         'display:flex',
         'align-items:center',
         'gap:4px',
-        `font:500 11px/1 ${layout.fontFamily}`,
-        `color:${layout.textColor}`,
-        'opacity:0.45',
+        // 13 px, a little bigger than the chart's own text so it is read, not lost (Bahaa, 5 Dec 2026).
+        `font:500 13px/1 ${layout.fontFamily}`,
+        `color:${attributionColor(layout)}`,
+        `opacity:${attributionOpacity(layout)}`,
         'text-decoration:none',
         'letter-spacing:0.01em',
         'pointer-events:auto',
@@ -86,10 +136,12 @@ export function attributionStyle(layout, offset = 6) {
  * @param {HTMLAnchorElement|null} mark
  * @param {Object} layout
  * @param {number} offset
+ * @param {number} [left] from the chart's left edge: past a price scale on the left, never under its labels
  */
-export function placeAttributionMark(mark, layout, offset) {
+export function placeAttributionMark(mark, layout, offset, left = 8) {
     if (mark) {
-        mark.style.cssText = attributionStyle(layout, offset);
+        mark.style.cssText = attributionStyle(layout, offset, left);
+        mark.layoutNow = layout;
     }
 }
 
@@ -131,7 +183,7 @@ export function createAttributionMark(container, layout) {
     link.style.cssText = attributionStyle(layout);
 
     link.addEventListener('mouseenter', () => { link.style.opacity = '0.9'; });
-    link.addEventListener('mouseleave', () => { link.style.opacity = '0.45'; });
+    link.addEventListener('mouseleave', () => { link.style.opacity = String(attributionOpacity(link.layoutNow ?? layout)); });
 
     container.appendChild(link);
 

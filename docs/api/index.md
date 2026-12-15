@@ -180,7 +180,7 @@ you zoom out, which is how you know it is time to
 
 ## PriceScaleApi
 
-`applyOptions(options)` · `options()` · `width()` · `setAutoScale(enabled)` · `isAutoScale()`
+`applyOptions(options)` · `options()` · `width()` · `setAutoScale(enabled)` · `isAutoScale()` · `getVisibleRange()` · `setVisibleRange(range)`
 
 See [price scales](/guide/price-scales).
 

@@ -200,8 +200,9 @@ series.priceScale();         // whichever scale that series is on
 ```
 
 All three return the same shape: `applyOptions`, `options`, `width`,
-`setAutoScale`, and `isAutoScale`, which says whether the scale is fitting
-itself (a drag stops it, a double-click on the axis starts it again).
+`setAutoScale`, `isAutoScale`, which says whether the scale is fitting
+itself (a drag stops it, a double-click on the axis starts it again), and
+`getVisibleRange` and `setVisibleRange`, below.
 
 ## Manual ranges
 
@@ -213,3 +214,14 @@ series.priceScale().setAutoScale(true);
 ```
 
 Double-clicking an axis does the same thing, and affects only that axis.
+
+To pin it to prices of your own, as a drag would, give the range the scale
+spans between its margins; `getVisibleRange` reads it back (null before
+there is one):
+
+```js
+const scale = series.priceScale();
+
+scale.setVisibleRange({ from: 180, to: 220 });
+scale.getVisibleRange(); // { from: 180, to: 220 }
+```

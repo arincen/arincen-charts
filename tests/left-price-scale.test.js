@@ -187,3 +187,45 @@ test('the badge is drawn at the height it names', () => {
 
     chart.remove();
 });
+
+test('the grid follows the left scale\'s prices when the right axis is hidden (5 Dec 2026)', () => {
+    const { chart } = leftScaled();
+    const drawn = [];
+    const drawGrid = chart._internal.drawGrid.bind(chart._internal);
+    chart._internal.drawGrid = (ctx, paneTicks, timeTicks) => {
+        drawn.push(paneTicks);
+        drawGrid(ctx, paneTicks, timeTicks);
+    };
+
+    chart._internal.render();
+
+    // The panes' own scales are empty: without the left scale's prices the grid had no line across.
+    assert.equal(chart._internal.panes[0].priceScale.ticks().length, 0);
+    assert.ok(drawn[0][0].length > 0, 'no horizontal grid line was drawn');
+    assert.deepEqual(drawn[0][0], chart._internal.panes[0].extraScales.get('left').priceScale.ticks());
+
+    chart.remove();
+});
+
+test('a price scale pinned to a range keeps it, and says so; a range that is none is ignored (5 Dec 2026)', () => {
+    const { chart, series } = leftScaled();
+    const scale = series.priceScale();
+    const before = scale.getVisibleRange();
+
+    assert.ok(before && before.to > before.from);
+
+    scale.setVisibleRange({ from: 50, to: 250 });
+    chart._internal.render();
+    assert.deepEqual(scale.getVisibleRange(), { from: 50, to: 250 });
+    assert.equal(scale.isAutoScale(), false);
+
+    scale.setVisibleRange({ from: 10, to: 5 });
+    chart._internal.render();
+    assert.deepEqual(scale.getVisibleRange(), { from: 50, to: 250 });
+
+    scale.setAutoScale(true);
+    chart._internal.render();
+    assert.notDeepEqual(scale.getVisibleRange(), { from: 50, to: 250 });
+
+    chart.remove();
+});

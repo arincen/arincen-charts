@@ -5,6 +5,8 @@ import {
     layoutPanes,
     paneAtY,
     separatorAt,
+    separatorShown,
+    drawPaneSeparators,
     resizePanes,
     resizeSnapshot,
     ensurePane,
@@ -104,6 +106,18 @@ test('the separator has a grab area wider than the line itself', () => {
     assert.equal(separatorAt(chart, edge + 4), 0, 'a one-pixel target would be undiscoverable');
     assert.equal(separatorAt(chart, edge - 4), 0);
     assert.equal(separatorAt(chart, edge + 40), -1);
+});
+
+test('a finger grabs the edge wide below it and narrow above it, where the prices\' event marks sit', async () => {
+    const { TOUCH_SEPARATOR_GRAB } = await import('../src/panes.js');
+    const chart = chartWith([2, 1]);
+    const edge = chart.panes[0].plot.bottom;
+
+    assert.equal(separatorAt(chart, edge + 12, TOUCH_SEPARATOR_GRAB), 0, 'a thumb just under the edge missed it');
+    assert.equal(separatorAt(chart, edge - 3, TOUCH_SEPARATOR_GRAB), 0);
+    // An earnings mark is centred 13 px over the prices' bottom, 9 px round: a finger on it is the chart's swipe.
+    assert.equal(separatorAt(chart, edge - 13, TOUCH_SEPARATOR_GRAB), -1, 'a swipe on an event mark resized the panes');
+    assert.equal(separatorAt(chart, edge - 6, TOUCH_SEPARATOR_GRAB), -1);
 });
 
 test('a single-pane chart has no separators', () => {
@@ -313,4 +327,42 @@ test('every scale is listed, the pane s first', () => {
     assert.equal(all[0], pane);
     assert.equal(all.length, 3);
     assert.ok(all.includes(left) && all.includes(overlay));
+});
+
+// The advanced chart's divider is two pixels (8 Dec 2026): a chart may ask for a thicker one, 1 to 4, else one.
+test('a chart may ask for a thicker divider between its panes, and the panes leave room for it', async () => {
+    const { separatorWidth } = await import('../src/panes.js');
+    assert.equal(separatorWidth({ options: { layout: { panes: {} } } }), SEPARATOR_HEIGHT);
+    assert.equal(separatorWidth({ options: { layout: { panes: { separatorWidth: 2 } } } }), 2);
+    assert.equal(separatorWidth({ options: { layout: { panes: { separatorWidth: 9 } } } }), 4);
+    assert.equal(separatorWidth({ options: { layout: { panes: { separatorWidth: 0 } } } }), SEPARATOR_HEIGHT);
+    assert.equal(separatorWidth(undefined), SEPARATOR_HEIGHT);
+
+    const chart = { options: { layout: { panes: { separatorWidth: 2 } } }, plot: { left: 0, right: 100, top: 0, bottom: 202 }, panes: [{ stretchFactor: 1 }, { stretchFactor: 1 }] };
+    layoutPanes(chart);
+    assert.equal(chart.panes[1].plot.top, chart.panes[0].plot.bottom + 2);
+    assert.equal(chart.panes[1].plot.bottom, 202);
+});
+
+/**
+ * One pane maximized leaves the others a sliver each (stretch 0.01): their dividers stacked at the chart's foot read as a
+ * fault on a phone (Bahaa, 10 Dec 2026). Neither drawn nor grabbed; a real pane's divider as before.
+ */
+test('a sliver pane has no divider to see or drag, a real one keeps its own', () => {
+    const chart = chartWith([1, 0.01, 0.01, 0.01], 600);
+    chart.options.layout.panes = { separatorColor: '#ccc', separatorHoverColor: 'rgba(0,0,0,.1)', enableResize: true };
+    chart.width = 600;
+    assert.deepEqual([0, 1, 2].map((index) => separatorShown(chart, index)), [false, false, false]);
+    const fills = [];
+    const arcs = [];
+    drawPaneSeparators({ set fillStyle(value) {}, fillRect: (...args) => fills.push(args), beginPath() {}, arc: (...args) => arcs.push(args), fill() {} }, chart, 0);
+    assert.deepEqual([fills.length, arcs.length], [0, 0], 'no line, no tint, no dots');
+    const sliverTop = chart.panes[0].plot.bottom;
+    assert.equal(separatorAt(chart, sliverTop + 1), -1, 'nothing to grab');
+
+    const restored = chartWith([3, 1], 600);
+    restored.options.layout.panes = { separatorColor: '#ccc', separatorHoverColor: 'rgba(0,0,0,.1)', enableResize: true };
+    restored.width = 600;
+    assert.equal(separatorShown(restored, 0), true);
+    assert.equal(separatorAt(restored, restored.panes[0].plot.bottom + 1), 0);
 });

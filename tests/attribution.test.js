@@ -47,10 +47,11 @@ test('placing the mark does not read the document\'s language', () => {
 });
 
 test('it takes the chart s own type and colour rather than imposing its own', () => {
-    const style = attributionStyle({ fontFamily: 'Georgia', textColor: '#abcdef' });
+    // A light chart's text colour (a dark chart's light text makes it white: the test below).
+    const style = attributionStyle({ fontFamily: 'Georgia', textColor: '#345678' });
 
     assert.match(style, /Georgia/);
-    assert.match(style, /color:#abcdef/);
+    assert.match(style, /color:#345678/);
 });
 
 test('it is positioned absolutely, so it cannot push the chart around', () => {
@@ -139,4 +140,41 @@ test('and returns to the edge when there is no axis to clear', async () => {
     // A sparkline has no axis, and a mark floating twenty pixels up in an
     // empty corner would look like a mistake.
     assert.match(chart._internal.attributionMark.style.cssText, /bottom:6px/);
+});
+
+// A chart with its own row along the prices' foot (the advanced chart's event badges, 5 Dec 2026) lifts the mark clear
+// of it with one layout option; seen at 0.6, not the 0.45 that was missed.
+test('layout.attributionOffset lifts the mark that much more, none or a negative leaves it; it shows at 0.6', () => {
+    assert.match(attributionStyle({ ...layout, attributionOffset: 26 }, 30), /bottom:56px/);
+    assert.match(attributionStyle({ ...layout, attributionOffset: 26 }), /bottom:32px/);
+    assert.match(attributionStyle({ ...layout, attributionOffset: -10 }, 30), /bottom:30px/);
+    assert.match(attributionStyle(layout, 30), /bottom:30px/);
+    assert.match(attributionStyle(layout), /opacity:0.6/);
+    assert.equal(chartDefaults().layout.attributionOffset, 0);
+});
+
+test('the advanced chart lifts it over its badges, past a price scale on the left as before', async () => {
+    const { container } = await import('./support/headless-dom.js');
+    const { createChart, LineSeries } = await import('../src/index.js');
+
+    const chart = createChart(container(), { width: 600, height: 300, layout: { attributionOffset: 26 } });
+    chart.addSeries(LineSeries, {}).setData([{ time: '2024-01-01', value: 100 }, { time: '2024-01-02', value: 101 }]);
+    chart._internal.render();
+
+    const bottom = Number(/bottom:(\d+)px/.exec(chart._internal.attributionMark.style.cssText)[1]);
+    const axisHeight = chart._internal.height - chart._internal.plot.bottom;
+    assert.equal(bottom, Math.max(6, axisHeight + 4) + 26);
+});
+
+test('the mark is white on a dark chart and keeps the text colour on a light one (Bahaa, 6 Dec 2026)', async () => {
+    const { attributionColor, attributionStyle, isLightColor } = await import('../src/mark.js');
+    assert.equal(isLightColor('#d4d4d4'), true);
+    assert.equal(isLightColor('#fff'), true);
+    assert.equal(isLightColor('rgb(163, 163, 163)'), true);
+    assert.equal(isLightColor('#171717'), false);
+    assert.equal(isLightColor('not a colour'), false);
+    assert.equal(attributionColor({ textColor: '#a3a3a3' }), '#ffffff');
+    assert.equal(attributionColor({ textColor: '#404040' }), '#404040');
+    assert.match(attributionStyle({ textColor: '#a3a3a3', fontFamily: 'x' }), /color:#ffffff;[\s\S]*opacity:0\.85/);
+    assert.match(attributionStyle({ textColor: '#404040', fontFamily: 'x' }), /opacity:0\.6/);
 });

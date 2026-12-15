@@ -77,13 +77,16 @@ test('on the engine\'s own setting (onTouchEnd) the crosshair goes with the fing
     chart.remove();
 });
 
-test('a tap with no crosshair left up shows one at the tap, the made-up mouse read as before', () => {
+// A tap is no long press: on a chart whose crosshair a long press brings, the mouse the phone makes up at the tap
+// brought one up where no finger had held (an earnings mark tapped, a drawing; Bahaa, 9 Dec 2026). It was read as a
+// hover before.
+test('a tap with no crosshair left up shows none, the made-up mouse after it ignored', () => {
     const { chart, internal } = charted({ exitMode: 'onNextTap' });
 
     internal.handleTouchStart(event(touch(300, 150)));
     internal.handleTouchEnd(event());
     internal.handlePointerMove(touch(300, 150));
 
-    assert.notEqual(internal.crosshair, null);
+    assert.equal(internal.crosshair, null, 'a crosshair came up from a tap');
     chart.remove();
 });

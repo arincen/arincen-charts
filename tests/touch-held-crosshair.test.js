@@ -139,3 +139,16 @@ test('a finger resting on the plot still starts one', () => {
     internal.handleTouchEnd(event());
     chart.remove();
 });
+
+
+// The phone's made-up mouse is ignored for a moment only: a real mouse moving later shows the crosshair.
+test('a mouse that is a mouse still shows the crosshair as it moves, once the phone\'s made-up one is past', () => {
+    const chart = heldChart();
+    const internal = chart._internal;
+
+    internal.pointer.touchedAt = Date.now() - 5_000;
+    internal.handlePointerMove({ clientX: 300, clientY: 150 });
+
+    assert.notEqual(internal.crosshair, null);
+    chart.remove();
+});

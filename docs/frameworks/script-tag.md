@@ -49,7 +49,7 @@ attribute. See [the two builds](/guide/two-builds).
 ## Pin the version
 
 ```html
-<script src="https://unpkg.com/@arincen/charts@1.2.0/dist/arincen-charts.standalone.js"></script>
+<script src="https://unpkg.com/@arincen/charts@1.4.0/dist/arincen-charts.standalone.js"></script>
 ```
 
 Without a version you get whatever is newest, on every page load, forever. That

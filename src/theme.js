@@ -20,7 +20,11 @@
  */
 
 const LIGHT = {
-    layout: { background: { type: 'solid', color: '#ffffff' }, textColor: '#0a0a0a' },
+    layout: {
+        background: { type: 'solid', color: '#ffffff' },
+        textColor: '#0a0a0a',
+        panes: { separatorColor: '#e5e5e5', separatorHoverColor: 'rgba(115, 115, 115, 0.15)' },
+    },
     grid: {
         vertLines: { color: '#e5e5e5' },
         horzLines: { color: '#e5e5e5' },
@@ -35,7 +39,12 @@ const LIGHT = {
 };
 
 const DARK = {
-    layout: { background: { type: 'solid', color: '#0a0a0a' }, textColor: '#a3a3a3' },
+    layout: {
+        background: { type: 'solid', color: '#0a0a0a' },
+        textColor: '#a3a3a3',
+        // The panes' divider in the dark theme's border grey, not the light default's line on a dark chart.
+        panes: { separatorColor: '#262626', separatorHoverColor: 'rgba(163, 163, 163, 0.15)' },
+    },
     grid: {
         vertLines: { color: '#262626' },
         horzLines: { color: '#262626' },

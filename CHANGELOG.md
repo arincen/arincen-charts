@@ -3,6 +3,51 @@
 Notable changes to `@arincen/charts`. Dates are the day the version was
 published.
 
+## 1.4.0 — 2026-12-15
+
+The mark seen, the panes' dividers in the chart's own greys, and a finger
+that drags them. Nothing was removed and nothing changed shape, so an existing
+page keeps working on the same import.
+
+- **`layout.attributionOffset`** — pixels more above the time axis for the
+  "Arincen Charts" mark, for a chart that draws its own row of marks along the
+  foot of the prices (event badges hid it).
+- **The mark is read, not missed:** 13 px (it was 11), at 60% (it was 45%);
+  on a dark chart white at 85%, where the text's grey read as faded.
+- **The panes' divider in the theme's greys** — `#e5e5e5` light, `#262626`
+  dark, with a soft grey under the pointer, in place of lightweight-charts'
+  defaults. `layout.panes.separatorWidth` is documented. Full build.
+- **A finger drags the divider** between the prices and an indicator's pane
+  (a thumb from 14 px; it caught only a mouse, within 5). A divider lit by the
+  mouse a phone makes up after a tap no longer stays bold. Full build.
+- **A tap no longer brings the crosshair up** on a chart whose crosshair a
+  long press brings (`trackingMode.exitMode: 'onNextTap'`). Full build.
+- **The crosshair's date stays clear of the room kept at the time axis's
+  ends**, as the dates are.
+- **A bar given its own `color` labels the price axis in it**, as a candle
+  does.
+
+## 1.3.0 — 2026-12-05
+
+A price scale on the left that is a chart's only scale, bars coloured one by
+one, and the visible prices read and set by hand. Nothing was removed and
+nothing changed shape, so an existing page keeps working on the same import.
+
+- **`priceScale().getVisibleRange()` / `setVisibleRange({ from, to })`** —
+  the prices the scale spans between its margins, read back (null before
+  there is one) or pinned to your own, as a drag would; the scale stops
+  fitting itself until its axis is double-clicked. The names
+  lightweight-charts 5 uses.
+- **The left scale alone.** With the right scale hidden and the left one
+  shown, the grid's horizontal lines follow the left scale's prices (there
+  were none), each pane's empty right axis is no longer drawn, and the
+  "Arincen Charts" mark sits past the left axis instead of under its labels.
+  Full build.
+- **A bar's own `color`** in `BarSeries` data colours that bar and its axis
+  label, as `CandlestickSeries` data already did and as lightweight-charts'
+  `BarData` does. A bar was drawn in the series' up or down colour whatever
+  it carried.
+
 ## 1.2.0 — 2026-12-04
 
 The chart answers the hand as a trader's hand expects: a mouse, a trackpad and

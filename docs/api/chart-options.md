@@ -429,11 +429,28 @@ there is no caller to throw to.
 | `layout.fontSize` | `12` | axis labels, in CSS pixels |
 | `layout.fontFamily` | the system stack | any CSS `font-family` value |
 | `layout.attributionLogo` | `true` | the Arincen Charts mark — [why](/attribution) |
+| `layout.attributionOffset` | `0` | pixels more above the time axis for the mark: clear of a row of your own along the foot of the prices |
 | `layout.colorSpace` | `'srgb'` | canvas colour space; `'display-p3'` where supported |
 | `layout.panes.enableResize` | `true` | **full build** — draggable pane dividers |
-| `layout.panes.separatorColor` | `'#E0E3EB'` | **full build** |
-| `layout.panes.separatorHoverColor` | `'rgba(178, 181, 189, 0.2)'` | **full build** |
+| `layout.panes.separatorColor` | `'#e5e5e5'` | **full build** |
+| `layout.panes.separatorHoverColor` | `'rgba(115, 115, 115, 0.15)'` | **full build** |
+| `layout.panes.separatorWidth` | `1` | **full build** — the dividers' thickness, 1 to 4 CSS pixels: 2 reads as an edge to drag |
 | `layout.minPaneHeight` | two and a half lines of text | **full build** — the least a pane is dragged to, in CSS pixels; a smaller number keeps the two and a half lines. For a chart that writes each pane's name and buttons over it |
+
+### `attributionOffset`
+
+A chart that draws its own row along the foot of the prices — event badges, say — lifts the mark clear of it, so it is
+seen rather than hidden behind them. The advanced chart on arincen.com lifts it 26 pixels, over its 18-pixel badges.
+
+<ChartDemo :height="260">
+
+```js
+chart.applyOptions({ layout: { attributionOffset: 26 } });
+
+chart.addSeries(CandlestickSeries, {}).setData(data.slice(-60));
+```
+
+</ChartDemo>
 
 ### Background
 

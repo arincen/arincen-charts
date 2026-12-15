@@ -122,6 +122,51 @@ export const SEPARATOR_HEIGHT = 1;
 /** How far either side of a separator still counts as grabbing it. */
 const SEPARATOR_GRAB = 5;
 
+/**
+ * The same for a finger, which lands wider than a pointer and covers what it aims at: at five pixels a thumb on a
+ * phone almost never caught the edge between the prices and an indicator (Bahaa, 9 Dec 2026). Wide below the edge,
+ * where an indicator's pane has nothing at its top, narrow above it: the prices' event marks (earnings, news) sit just
+ * over it, and a swipe started on one resized the panes in place of scrolling the chart (review, 9 Dec 2026).
+ */
+export const TOUCH_SEPARATOR_GRAB = 14;
+
+/** A finger's grab above the edge, where the prices' event marks sit: the pointer's, nearly. */
+const TOUCH_GRAB_ABOVE = 4;
+
+/**
+ * The divider's thickness: layout.panes.separatorWidth (1 to 4 CSS px), else SEPARATOR_HEIGHT. A thicker one reads
+ * as an edge to drag, not a border (the advanced chart's, 8 Dec 2026).
+ *
+ * @param {Object} chart
+ * @return {number} CSS px
+ */
+export function separatorWidth(chart) {
+    const asked = Number(chart?.options?.layout?.panes?.separatorWidth);
+
+    return Number.isFinite(asked) && asked >= 1 ? Math.min(4, Math.round(asked)) : SEPARATOR_HEIGHT;
+}
+
+/**
+ * Below this a pane is a sliver, not a pane the reader sees: what a maximized pane leaves the others (stretch 0.01). Its
+ * dividers are neither drawn nor grabbed; several of them stacked at the chart's foot read as a fault (Bahaa, 10 Dec
+ * 2026). A pane dragged smaller never goes under minPaneHeight (thirty pixels at twelve point), a folded one keeps its
+ * legend's twenty-six.
+ */
+const SLIVER_HEIGHT = 12;
+
+/**
+ * Whether the divider under a pane is one the reader can see and drag: a real pane on both sides of it.
+ *
+ * @param {Object} chart
+ * @param {number} index separator index
+ * @return {boolean}
+ */
+export function separatorShown(chart, index) {
+    const tall = (pane) => Boolean(pane?.plot) && pane.plot.bottom - pane.plot.top >= SLIVER_HEIGHT;
+
+    return tall(chart.panes[index]) && tall(chart.panes[index + 1]);
+}
+
 /** The dots on a draggable divider: three, because two reads as an ellipsis. */
 const GRIP_DOTS = 3;
 const GRIP_RADIUS = 1.5;
@@ -152,8 +197,9 @@ function minPaneHeight(chart) {
 export function paneDefaults() {
     return {
         enableResize: true,
-        separatorColor: '#E0E3EB',
-        separatorHoverColor: 'rgba(178, 181, 189, 0.2)',
+        // The library's own greys, its grid's and borders' (theme.js), not another library's defaults (8 Dec 2026).
+        separatorColor: '#e5e5e5',
+        separatorHoverColor: 'rgba(115, 115, 115, 0.15)',
     };
 }
 
@@ -167,7 +213,8 @@ export function paneDefaults() {
  */
 export function layoutPanes(chart) {
     const { panes, plot } = chart;
-    const gaps = (panes.length - 1) * SEPARATOR_HEIGHT;
+    const width = separatorWidth(chart);
+    const gaps = (panes.length - 1) * width;
     const available = Math.max(0, plot.bottom - plot.top - gaps);
     const total = panes.reduce((sum, pane) => sum + pane.stretchFactor, 0) || 1;
     let top = plot.top;
@@ -179,7 +226,7 @@ export function layoutPanes(chart) {
             : Math.round((available * pane.stretchFactor) / total);
 
         pane.plot = { left: plot.left, right: plot.right, top, bottom: top + height };
-        top += height + SEPARATOR_HEIGHT;
+        top += height + width;
     });
 }
 
@@ -199,13 +246,20 @@ export function paneAtY(chart, y) {
  *
  * @param {Object} chart
  * @param {number} y
+ * @param {number} [grab] how far either side still counts (TOUCH_SEPARATOR_GRAB for a finger: that far below it,
+ *        TOUCH_GRAB_ABOVE above it)
  * @return {number}
  */
-export function separatorAt(chart, y) {
+export function separatorAt(chart, y, grab = SEPARATOR_GRAB) {
     for (let index = 0; index < chart.panes.length - 1; index++) {
-        const centre = chart.panes[index].plot.bottom + SEPARATOR_HEIGHT / 2;
+        if (! separatorShown(chart, index)) {
+            continue;
+        }
+        const centre = chart.panes[index].plot.bottom + separatorWidth(chart) / 2;
 
-        if (Math.abs(y - centre) <= SEPARATOR_GRAB) {
+        const above = grab === TOUCH_SEPARATOR_GRAB ? TOUCH_GRAB_ABOVE : grab;
+
+        if (y >= centre - above && y <= centre + grab) {
             return index;
         }
     }
@@ -222,17 +276,20 @@ export function drawPaneSeparators(ctx, chart, hovered) {
     const { separatorColor, separatorHoverColor, enableResize } = chart.options.layout.panes;
 
     for (let index = 0; index < chart.panes.length - 1; index++) {
+        if (! separatorShown(chart, index)) {
+            continue;
+        }
         const top = chart.panes[index].plot.bottom;
 
         ctx.fillStyle = separatorColor;
-        ctx.fillRect(chart.plot.left, top, chart.width, SEPARATOR_HEIGHT);
+        ctx.fillRect(chart.plot.left, top, chart.width, separatorWidth(chart));
 
         // The hover tint is laid over the line rather than replacing it, so a
         // translucent colour reads as a highlight instead of erasing the
         // divider it is meant to draw attention to.
         if (index === hovered) {
             ctx.fillStyle = separatorHoverColor;
-            ctx.fillRect(chart.plot.left, top - SEPARATOR_GRAB, chart.width, SEPARATOR_GRAB * 2 + SEPARATOR_HEIGHT);
+            ctx.fillRect(chart.plot.left, top - SEPARATOR_GRAB, chart.width, SEPARATOR_GRAB * 2 + separatorWidth(chart));
         }
 
         if (enableResize) {
@@ -258,7 +315,7 @@ export function drawPaneSeparators(ctx, chart, hovered) {
  */
 function drawGrip(ctx, chart, top, color) {
     const middle = (chart.plot.left + chart.plot.right) / 2;
-    const centre = top + SEPARATOR_HEIGHT / 2;
+    const centre = top + separatorWidth(chart) / 2;
     const span = (GRIP_DOTS - 1) * GRIP_SPACING;
 
     ctx.fillStyle = color;

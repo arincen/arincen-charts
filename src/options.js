@@ -90,6 +90,8 @@ export function chartDefaults() {
             fontSize: 12,
             fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
             attributionLogo: true,
+            // Pixels more above the time axis for the mark: a chart with its own row along the foot lifts it clear.
+            attributionOffset: 0,
 
             // Passed to the canvas. `display-p3` on a screen that has the
             // gamut renders colours a plugin author picked in a wide-gamut

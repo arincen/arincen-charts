@@ -26,6 +26,7 @@ import {
     layoutPanes,
     paneAtY,
     separatorAt,
+    TOUCH_SEPARATOR_GRAB,
     drawPaneSeparators,
     resizePanes,
     resizeSnapshot,
@@ -1471,6 +1472,21 @@ const TAP_SLOP = 6;
 const TOUCH_MOUSE_MS = 800;
 
 /**
+ * A finger on the chart: no divider lit, and none lit by the mouse the phone makes up after it (no mouse leaves a touch
+ * screen: the divider stayed bold for good, Bahaa, 10 Dec 2026). A free function behind FULL_BUILD, so the light bundle
+ * (one pane, no dividers) drops it.
+ *
+ * @param {Object} chart
+ */
+function forgetSeparatorHover(chart) {
+    chart.pointer.fingerAt = Date.now();
+    if (chart.hoveredSeparator !== -1) {
+        chart.hoveredSeparator = -1;
+        chart.scheduleRender();
+    }
+}
+
+/**
  * A price scale's range when a drag on the plot began, and how many pixels a unit of it is, in log units on a
  * logarithmic scale: the drag moves the range by the pixels it has travelled, so the price under the hand stays
  * under it.
@@ -1703,6 +1719,7 @@ export class Chart {
             this.attributionMark,
             this.options.layout,
             Math.max(6, this.height - this.plot.bottom + 4),
+            (this.plot.left || 0) + 8,
         );
     }
 
@@ -1976,6 +1993,7 @@ export class Chart {
             this.attributionMark,
             this.options.layout,
             Math.max(6, this.height - this.plot.bottom + 4),
+            (this.plot.left || 0) + 8,
         );
 
         if (FULL_BUILD && this.panes.length > 1) {
@@ -2253,6 +2271,12 @@ export class Chart {
         const ctx = this.mainCtx;
         const timeTicks = this.buildTimeTicks(ctx);
         const paneTicks = this.panes.map((pane) => pane.priceScale.ticks());
+        // A chart with its prices on the left alone (the right axis hidden, every series on 'left') has nothing on
+        // the panes' own scales: the grid follows the left scale's prices, or it had no lines across at all.
+        const rightShown = ! FULL_BUILD || this.options.rightPriceScale.visible;
+        const gridTicks = rightShown
+            ? paneTicks
+            : this.panes.map((pane, index) => leftScale(pane)?.priceScale.ticks() ?? paneTicks[index]);
 
         this.drawBackground(ctx);
 
@@ -2268,11 +2292,15 @@ export class Chart {
             drawAnnotations(ctx, this);
         }
 
-        this.drawGrid(ctx, paneTicks, timeTicks);
+        this.drawGrid(ctx, gridTicks, timeTicks);
 
         this.panes.forEach((pane, index) => {
             this.drawSeries(ctx, pane);
-            this.drawPriceAxis(ctx, pane, pane, paneTicks[index]);
+
+            // A pane added after the right axis was hidden keeps a copy of its options from before: the chart's say.
+            if (rightShown) {
+                this.drawPriceAxis(ctx, pane, pane, paneTicks[index]);
+            }
 
             if (FULL_BUILD) {
                 const left = leftScale(pane);
@@ -3419,8 +3447,18 @@ export class Chart {
         // heavy enough to read as a different size.
         const bold = this.options.timeScale.allowBoldLabels !== false;
 
+        // Room kept clear at the axis's ends, from the chart's own edges (the
+        // page's scale buttons sit there, wider than the price axis): a date
+        // that would run into it is left out, never half hidden under them.
+        const clear = this.options.timeScale.clearEnds;
+
         for (const tick of ticks) {
             ctx.font = bold && tick.weight === leadWeight ? `bold ${this.font()}` : this.font();
+
+            if (clear && ctx.measureText(tick.label).width / 2 > Math.min(this.width - clear.right - tick.x, tick.x - clear.left)) {
+                continue;
+            }
+
             ctx.fillText(tick.label, tick.x, this.plot.bottom + 6);
 
             if (this.options.timeScale.ticksVisible) {
@@ -3651,7 +3689,10 @@ export class Chart {
             });
         const width = ctx.measureText(label).width + AXIS_PADDING;
         const height = this.options.layout.fontSize + 8;
-        const left = Math.max(0, Math.min(this.plot.right - width, x - width / 2));
+        // Slid inward to stay whole, and clear of the room kept at the axis's
+        // ends (the page's scale buttons there: clearEnds), never under them.
+        const clear = this.options.timeScale.clearEnds;
+        const left = Math.max(clear?.left | 0, Math.min(this.plot.right - width, this.width - (clear?.right | 0) - width, x - width / 2));
         const background = this.options.crosshair.vertLine.labelBackgroundColor;
 
         const top = this.plot.bottom + 1;
@@ -3734,9 +3775,10 @@ export class Chart {
 
     /**
      * @param {{x: number, y: number}} point
+     * @param {number} [grab] how far from a separator still grabs it (wider for a finger)
      * @return {'price'|'time'|'separator'|'plot'}
      */
-    regionAt(point) {
+    regionAt(point, grab) {
         if (this.options.timeScale.visible && point.y > this.plot.bottom) {
             return 'time';
         }
@@ -3745,7 +3787,7 @@ export class Chart {
         // the few pixels where they meet are far more likely to be a grab at
         // the divider than a precise attempt to scale one pane's prices.
         if (FULL_BUILD && this.panes.length > 1 && this.options.layout.panes.enableResize
-            && separatorAt(this, point.y) >= 0) {
+            && separatorAt(this, point.y, grab) >= 0) {
             return 'separator';
         }
 
@@ -3802,9 +3844,9 @@ export class Chart {
         }
 
         // The mouse a phone makes up after a tap, at the tap: not a hover. Read as one, a tap that put the crosshair
-        // left up by a long press away brought it straight back where the finger was. Only around that crosshair
-        // (touchedAt is set for nothing else): on a chart without it, that made-up mouse is how a tap shows the
-        // crosshair at all.
+        // left up by a long press away brought it straight back where the finger was, and any tap on a chart whose
+        // crosshair a long press brings showed one (handleTouchEnd sets touchedAt). On a chart without that, the
+        // made-up mouse is how a tap shows the crosshair at all.
         if (FULL_BUILD && Date.now() - (this.pointer.touchedAt ?? 0) < TOUCH_MOUSE_MS) {
             return;
         }
@@ -3827,7 +3869,9 @@ export class Chart {
         // Written as a positive condition rather than an early return: a
         // folded `if (false)` block is deleted outright, where code after a
         // guaranteed return may not be.
-        if (FULL_BUILD && this.panes.length > 1) {
+        // Never for the mouse a phone makes up after a finger (a tap on a divider): no mouse leaves a touch screen,
+        // and the divider stayed lit for good (Bahaa, 10 Dec 2026).
+        if (FULL_BUILD && this.panes.length > 1 && Date.now() - (this.pointer.fingerAt ?? 0) >= TOUCH_MOUSE_MS) {
             const hovered = this.options.layout.panes.enableResize ? separatorAt(this, point.y) : -1;
 
             if (hovered !== this.hoveredSeparator) {
@@ -4417,6 +4461,7 @@ export class Chart {
         if (FULL_BUILD) {
             this.cancelKinetic?.();
             this.cancelKinetic = null;
+            forgetSeparatorHover(this);
         }
 
         if (event.touches.length === 1) {
@@ -4441,9 +4486,9 @@ export class Chart {
             // Only over the plot. A finger on the price or time axis stretches it (beginTouchDrag) where the chart
             // allows that, and is otherwise the page's: held there it neither showed a reading (the crosshair is the
             // plot's) nor stretched the axis, and lifting it left the chart held with nothing on it.
-            const region = this.regionAt(this.localPoint(touch));
+            const region = this.regionAt(this.localPoint(touch), TOUCH_SEPARATOR_GRAB);
 
-            if (this.options.trackingMode && region !== 'price' && region !== 'time') {
+            if (this.options.trackingMode && region !== 'price' && region !== 'time' && region !== 'separator') {
                 this.longPress.start({ x: touch.clientX, y: touch.clientY });
             }
 
@@ -4518,8 +4563,8 @@ export class Chart {
             this.longPress.move({ x: touch.clientX, y: touch.clientY });
 
             // A finger on the price or time axis stretches it, as the mouse does, where the chart asked for it
-            // (beginTouchDrag): up and down the prices' scale.
-            if (FULL_BUILD && (this.pointer.mode === 'price' || this.pointer.mode === 'time')) {
+            // (beginTouchDrag): up and down the prices' scale. On the edge between two panes it moves that edge.
+            if (FULL_BUILD && (this.pointer.mode === 'price' || this.pointer.mode === 'time' || this.pointer.mode === 'separator')) {
                 event.preventDefault();
                 this.handleDragMove(touch);
 
@@ -4564,8 +4609,21 @@ export class Chart {
         }
 
         const point = this.localPoint(touch);
-        const region = this.regionAt(point);
+        const region = this.regionAt(point, TOUCH_SEPARATOR_GRAB);
         const pane = this.paneAt(point.y);
+
+        // The edge between two panes, held, moves with the finger as with the mouse: a touch screen had no way to
+        // give an indicator more or less room (Bahaa, 9 Dec 2026).
+        if (region === 'separator') {
+            this.pointer.mode = 'separator';
+            this.pointer.pane = pane;
+            this.pointer.separator = separatorAt(this, point.y, TOUCH_SEPARATOR_GRAB);
+            this.pointer.snapshot = resizeSnapshot(this, this.pointer.separator, point.y);
+            this.pointer.priceSnapshot = null;
+            this.pointer.panning = false;
+
+            return;
+        }
 
         // An axis is stretched by a finger only where the chart says so (handleScale.axisTouchDrag), apart from the
         // mouse's axisPressedMouseMove: a page's chart that lets the mouse stretch its prices still leaves a thumb
@@ -4647,6 +4705,9 @@ export class Chart {
 
     handleTouchEnd() {
         this.pointer.pinchDistance = 0;
+        if (FULL_BUILD) {
+            forgetSeparatorHover(this);
+        }
         // The finger's axis stretch or price move ends with it.
         this.pointer.mode = null;
         this.pointer.snapshot = null;
@@ -4658,8 +4719,11 @@ export class Chart {
 
         this.endTracking();
 
-        // A finger that left the crosshair up, or put it away: the mouse the phone makes up for it is not a hover.
-        if (FULL_BUILD && (wasHeld || this.pointer.held)) {
+        // A finger that left the crosshair up, or put it away, and on a chart whose crosshair a long press brings
+        // (onNextTap, the advanced chart's) any finger at all: the mouse the phone makes up for it is not a hover. Read
+        // as one, a tap (an earnings mark's, a drawing's) brought a crosshair up where no finger had held (Bahaa,
+        // 9 Dec 2026).
+        if (FULL_BUILD && (wasHeld || this.pointer.held || this.options.trackingMode?.exitMode === 'onNextTap')) {
             this.pointer.touchedAt = Date.now();
         }
 
@@ -4713,6 +4777,28 @@ export class Chart {
             // Whether the scale is fitting itself: a drag of the axis or of the plot up or down stops it, a
             // double-click on the axis starts it again. Asked by a toolbar whose "auto" button shows it.
             isAutoScale: () => record.autoScale !== false,
+            // The prices the scale spans between its margins (scaleMargins), as last laid out; null with none yet.
+            getVisibleRange: () => {
+                this.ensureLayout();
+
+                const { min, max, hasRange } = record.priceScale;
+
+                return hasRange && Number.isFinite(min) && Number.isFinite(max) && max > min ? { from: min, to: max } : null;
+            },
+            // Pins the scale to a range, as a drag of the axis does: it stops fitting itself until handed back
+            // (setAutoScale(true), a double-click on the axis). A range that is no range is ignored.
+            setVisibleRange: (range) => {
+                const from = Number(range?.from);
+                const to = Number(range?.to);
+
+                if (! Number.isFinite(from) || ! Number.isFinite(to) || to <= from) {
+                    return;
+                }
+
+                record.autoScale = false;
+                record.manualRange = { min: from, max: to };
+                this.scheduleRender();
+            },
         };
     }
 
