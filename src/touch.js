@@ -108,6 +108,25 @@ export function trackingPoint(touch, rect) {
 }
 
 /**
+ * Where a crosshair left up moves to under a finger that landed anywhere (Bahaa, 15 Dec 2026, as TradingView's phone
+ * app): it moves from where it was by as far as the finger has moved since it landed, like a touchpad, never jumping
+ * to the finger. Kept inside the plot, so a finger carried past the edge holds it at the edge instead of putting it
+ * away.
+ *
+ * @param {{fingerX: number, fingerY: number, x: number, y: number}} anchor where the finger landed (client) and where
+ *     the crosshair was then (the chart's own)
+ * @param {Touch} touch
+ * @param {{left: number, right: number, top: number, bottom: number}} plot
+ * @return {{x: number, y: number}}
+ */
+export function relativePoint(anchor, touch, plot) {
+    return {
+        x: Math.min(plot.right - 1, Math.max(plot.left, anchor.x + touch.clientX - anchor.fingerX)),
+        y: Math.min(plot.bottom - 1, Math.max(plot.top, anchor.y + touch.clientY - anchor.fingerY)),
+    };
+}
+
+/**
  * Carries on a flick after the finger has left, decaying to a stop.
  *
  * @param {Object} chart

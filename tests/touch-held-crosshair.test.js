@@ -69,18 +69,58 @@ test('clearing the crosshair by the API puts the held one away too', () => {
     chart.remove();
 });
 
-test('a held crosshair dragged off the plot and let go there is not held', () => {
+test('a held crosshair dragged past the plot stops at its edge and stays held (TradingView\'s phone app)', () => {
     const chart = heldChart();
     const internal = chart._internal;
 
     longPress(internal);
     internal.handleTouchStart(event(touch(300, 150)));
     internal.handleTouchMove(event(touch(320, 160)));
-    // Below the time axis: the crosshair, which sits above the finger, is off the plot.
-    internal.handleTouchMove(event(touch(320, 340)));
+    // Far below the time axis: the crosshair stops at the plot's bottom instead of going away.
+    internal.handleTouchMove(event(touch(320, 900)));
     internal.handleTouchEnd(event());
 
-    assert.equal(internal.crosshair, null);
+    assert.notEqual(internal.crosshair, null);
+    assert.equal(internal.pointer.held, true);
+    assert.ok(internal.pointer.trackedPoint.y <= internal.plot.bottom - 1, 'held inside the plot');
+    chart.remove();
+});
+
+test('a finger landing anywhere moves the held crosshair by its travel, never to the finger (Bahaa, 15 Dec 2026)', () => {
+    const chart = heldChart();
+    const internal = chart._internal;
+
+    // The long press leaves it 44 px above the finger, at (300, 106).
+    longPress(internal, 300, 150);
+    const left = { ...internal.pointer.trackedPoint };
+    assert.deepEqual(left, { x: 300, y: 106 });
+
+    // The next finger lands lower down and to the left: nothing moves yet.
+    internal.handleTouchStart(event(touch(200, 260)));
+    assert.equal(internal.crosshair.x, 300);
+
+    // 30 px up and 20 px right: the crosshair goes 30 px up and 20 px right from where it was, not to the finger.
+    internal.handleTouchMove(event(touch(220, 230)));
+    assert.deepEqual(internal.pointer.trackedPoint, { x: 320, y: 76 });
+    internal.handleTouchEnd(event());
+
+    // Lifted and put down again somewhere else: it carries on from (320, 76).
+    internal.handleTouchStart(event(touch(500, 50)));
+    internal.handleTouchMove(event(touch(490, 60)));
+    assert.deepEqual(internal.pointer.trackedPoint, { x: 310, y: 86 });
+    internal.handleTouchEnd(event());
+    assert.equal(internal.pointer.held, true);
+    chart.remove();
+});
+
+test('a quick tap still puts the held crosshair away, and the next swipe scrolls', () => {
+    const chart = heldChart();
+    const internal = chart._internal;
+
+    longPress(internal);
+    internal.handleTouchStart(event(touch(100, 200)));
+    internal.handleTouchEnd(event());
+
     assert.equal(internal.pointer.held, false);
     assert.deepEqual(swipe(internal), { scrolled: true, crosshair: false });
     chart.remove();

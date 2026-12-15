@@ -47,7 +47,7 @@ export default defineConfig({
     outDir: '.vitepress/dist/charts',
     lang: 'en-US',
     title: 'Arincen Charts',
-    description: 'The charting library an AI agent can read. Lighter, faster, smarter: about 27 KB, zero dependencies.',
+    description: 'The charting library an AI agent can read. Lighter, faster, smarter: about 28 KB, zero dependencies.',
     cleanUrls: true,
     lastUpdated: true,
 

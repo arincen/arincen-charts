@@ -42,7 +42,7 @@ import { buildConflationLevels, conflationStep, extendConflationLevels, levelFor
 import { drawMarkers, nearestIndex } from './markers.js';
 import { createRenderTarget, drawPrimitives } from './render-target.js';
 import { contrastTextColor } from './colors.js';
-import { createLongPress, trackingPoint, startKineticScroll } from './touch.js';
+import { createLongPress, relativePoint, trackingPoint, startKineticScroll } from './touch.js';
 import { placeAttributionMark, createAttributionMark } from './mark.js';
 
 const LABEL_PADDING_X = 6;
@@ -63,8 +63,10 @@ const FOCUS_REACH = 14;
 const DIMMED_ALPHA = 0.25;
 
 /** How much wider than the crosshair its halo is drawn, and how faint. */
-const CROSSHAIR_HALO_WIDTH = 4;
-const CROSSHAIR_HALO_ALPHA = 0.12;
+// A narrow, faint wash (Bahaa, 15 Dec 2026: at 4 px and 12% the crosshair read thick): enough to part the line from a
+// filled candle, never read as part of the line.
+const CROSSHAIR_HALO_WIDTH = 2;
+const CROSSHAIR_HALO_ALPHA = 0.08;
 
 /**
  * Corner radius on the three corners away from the point.
@@ -4473,6 +4475,11 @@ export class Chart {
                 this.pointer.tracking = true;
                 this.pointer.heldTap = { x: touch.clientX, y: touch.clientY, moved: false };
                 this.pointer.touch = { clientX: touch.clientX, clientY: touch.clientY };
+                // It stays where it is and moves by the finger's travel from here, wherever the finger landed
+                // (relativePoint; Bahaa, 15 Dec 2026): it jumped to the new finger's height, and the price with it.
+                const from = this.pointer.trackedPoint ?? (this.crosshair ? { x: this.crosshair.x, y: this.crosshair.y } : null);
+
+                this.pointer.touchAnchor = from ? { fingerX: touch.clientX, fingerY: touch.clientY, x: from.x, y: from.y } : null;
 
                 return;
             }
@@ -4675,6 +4682,7 @@ export class Chart {
             const tap = this.pointer.heldTap;
 
             this.pointer.heldTap = null;
+            this.pointer.touchAnchor = null;
 
             // Left up when the finger lifts, until a tap; that tap (no move) puts it away. A finger lifted where the
             // crosshair is not showing (tracked off the plot) leaves nothing up to hold.
@@ -4695,12 +4703,22 @@ export class Chart {
     }
 
     /**
-     * Shows the crosshair for a touch, above the finger rather than under it.
+     * Shows the crosshair for a touch: above the finger on the long press that brings it, then, for a finger on a
+     * crosshair left up, moved by the finger's travel from where it was (relativePoint). The point it was put at is
+     * kept, not its snapped height, so the next finger carries on from exactly there.
      *
      * @param {Touch} touch
      */
     trackTouch(touch) {
-        this.updateCrosshair(trackingPoint(touch, this.element.getBoundingClientRect()));
+        const anchor = FULL_BUILD ? this.pointer.touchAnchor : null;
+        const point = anchor
+            ? relativePoint(anchor, touch, this.plot)
+            : trackingPoint(touch, this.element.getBoundingClientRect());
+
+        if (FULL_BUILD) {
+            this.pointer.trackedPoint = point;
+        }
+        this.updateCrosshair(point);
     }
 
     handleTouchEnd() {

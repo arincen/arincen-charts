@@ -172,7 +172,7 @@
  * @property {boolean} [attributionLogo] the wordmark; on by default, removable in one option
  * @property {number} [attributionOffset] pixels more above the time axis for the wordmark (a row of the chart's own along the foot)
  * @property {'srgb'|'display-p3'} [colorSpace] passed to the canvas
- * @property {{separatorColor?: string, separatorHoverColor?: string, separatorWidth?: number, enableResize?: boolean}} [panes] full build only
+ * @property {{separatorColor?: string, separatorHoverColor?: string, separatorGripColor?: string, separatorWidth?: number, enableResize?: boolean}} [panes] full build only
  */
 
 /**

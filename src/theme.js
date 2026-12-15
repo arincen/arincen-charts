@@ -30,8 +30,9 @@ const LIGHT = {
         horzLines: { color: '#e5e5e5' },
     },
     crosshair: {
-        vertLine: { color: '#737373', labelBackgroundColor: '#0a0a0a' },
-        horzLine: { color: '#737373', labelBackgroundColor: '#0a0a0a' },
+        // A medium grey (15 Dec 2026, Bahaa's style C): reads over the candles without weighing on them.
+        vertLine: { color: '#9ca3af', labelBackgroundColor: '#0a0a0a' },
+        horzLine: { color: '#9ca3af', labelBackgroundColor: '#0a0a0a' },
     },
     rightPriceScale: { borderColor: '#e5e5e5' },
     leftPriceScale: { borderColor: '#e5e5e5' },
@@ -53,8 +54,8 @@ const DARK = {
         // Inverted, and this is the one that catches people: a dark tag under a
         // dark theme is dark text on dark, and the price under the pointer is
         // exactly the number the reader came for.
-        vertLine: { color: '#525252', labelBackgroundColor: '#fafafa' },
-        horzLine: { color: '#525252', labelBackgroundColor: '#fafafa' },
+        vertLine: { color: '#6b7280', labelBackgroundColor: '#fafafa' },
+        horzLine: { color: '#6b7280', labelBackgroundColor: '#fafafa' },
     },
     rightPriceScale: { borderColor: '#262626' },
     leftPriceScale: { borderColor: '#262626' },

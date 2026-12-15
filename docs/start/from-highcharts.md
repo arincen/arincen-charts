@@ -12,7 +12,7 @@ nothing to renew.
 
 - **Licensing.** MIT, and the attribution mark is a request rather than a
   condition — one option turns it off.
-- **Size.** `@arincen/charts` is about 27 KB gzipped with no dependencies. A
+- **Size.** `@arincen/charts` is about 28 KB gzipped with no dependencies. A
   stock chart with modules attached is a different order of thing.
 - **The chart can describe itself.** `toText()`, `annotate()` and `pointer()`
   have no equivalent to port.

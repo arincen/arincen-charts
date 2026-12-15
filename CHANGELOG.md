@@ -3,6 +3,23 @@
 Notable changes to `@arincen/charts`. Dates are the day the version was
 published.
 
+## 1.5.0 — 2026-12-16
+
+A crosshair a thumb can steer, a finer line for it, and a thinner divider
+between panes. Nothing was removed and nothing changed shape, so an existing
+page keeps working on the same import.
+
+- **The crosshair a long press leaves up moves like a touchpad** (full build,
+  `trackingMode: { exitMode: 'onNextTap' }`): a finger put down anywhere moves
+  it from where it is by as far as the finger travels, never jumping to the
+  finger; carried past the plot it stops at the edge and stays up. A tap still
+  puts it away.
+- **A finer crosshair:** the wash under its lines is 3 px at 8% (it was 5 px at
+  12%), and its grey `#9ca3af` light, `#6b7280` dark.
+- **`layout.panes.separatorGripColor`** — the colour of the three dots in the
+  middle of a pane divider, so a 1 px divider still reads as an edge to drag.
+  Full build.
+
 ## 1.4.0 — 2026-12-15
 
 The mark seen, the panes' dividers in the chart's own greys, and a finger

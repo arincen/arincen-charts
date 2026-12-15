@@ -154,7 +154,7 @@ export function chartDefaults() {
             beyondData: false,
             vertLine: {
                 visible: true,
-                color: '#737373',
+                color: '#9ca3af',
                 width: 1,
                 style: LineStyle.Dotted,
                 labelVisible: true,
@@ -162,7 +162,7 @@ export function chartDefaults() {
             },
             horzLine: {
                 visible: true,
-                color: '#737373',
+                color: '#9ca3af',
                 width: 1,
                 style: LineStyle.Dotted,
                 labelVisible: true,

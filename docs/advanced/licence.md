@@ -89,3 +89,13 @@ The check keeps honest sites honest and makes the terms visible; it is not copy 
 ## The check-in
 
 Each page that shows the chart tells arincen.com, once, which website it is on: the website's address, the package's version and the key's id (none without a key). Nothing else is sent, no cookies, nothing about the page's readers. We use it to know which websites use the chart and with which key. Your own computer (`localhost`, a `.test` name) never sends it, and the chart works the same when it is blocked or fails.
+
+On a paid licence (White label, Business, Trading Platform) its answer also brings your renewed key: when you renew, the chart keeps the new key in the browser and uses it from the next page on, so you never paste a key again (version 0.2.0 and later). Each page is counted towards your plan's chart views a month.
+
+**If your site has a Content Security Policy**, allow the check-in's address, or renewed keys cannot reach the chart:
+
+```
+connect-src 'self' https://en.arincen.com;
+```
+
+(Add `https://en.arincen.com` to the `connect-src` you already have.) Blocked, the chart still works with the key you gave it until that key's end date.

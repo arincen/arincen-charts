@@ -273,7 +273,7 @@ export function separatorAt(chart, y, grab = SEPARATOR_GRAB) {
  * @param {number} hovered index of the separator under the pointer, or -1
  */
 export function drawPaneSeparators(ctx, chart, hovered) {
-    const { separatorColor, separatorHoverColor, enableResize } = chart.options.layout.panes;
+    const { separatorColor, separatorHoverColor, separatorGripColor, enableResize } = chart.options.layout.panes;
 
     for (let index = 0; index < chart.panes.length - 1; index++) {
         if (! separatorShown(chart, index)) {
@@ -293,7 +293,8 @@ export function drawPaneSeparators(ctx, chart, hovered) {
         }
 
         if (enableResize) {
-            drawGrip(ctx, chart, top, separatorColor);
+            // The dots may be darker than the line (separatorGripColor): a thin line that still says "drag me".
+            drawGrip(ctx, chart, top, separatorGripColor ?? separatorColor);
         }
     }
 }

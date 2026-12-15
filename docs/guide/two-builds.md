@@ -20,8 +20,8 @@ same source with a flag baked in:
 
 | | import | size | contains |
 |---|---|---|---|
-| **Light** | `@arincen/charts` | ~27 KB | Six series types, crosshair, markers, price lines, primitives, pan and zoom |
-| **Full** | `@arincen/charts/full` | ~37 KB | All of that, plus panes, logarithmic / percentage / indexed scales, left and overlay scales, custom series, watermarks, touch tracking, kinetic scroll |
+| **Light** | `@arincen/charts` | ~28 KB | Six series types, crosshair, markers, price lines, primitives, pan and zoom |
+| **Full** | `@arincen/charts/full` | ~38 KB | All of that, plus panes, logarithmic / percentage / indexed scales, left and overlay scales, custom series, watermarks, touch tracking, kinetic scroll |
 
 ```js
 import { createChart } from '@arincen/charts';        // light

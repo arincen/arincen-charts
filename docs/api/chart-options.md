@@ -434,6 +434,7 @@ there is no caller to throw to.
 | `layout.panes.enableResize` | `true` | **full build** — draggable pane dividers |
 | `layout.panes.separatorColor` | `'#e5e5e5'` | **full build** |
 | `layout.panes.separatorHoverColor` | `'rgba(115, 115, 115, 0.15)'` | **full build** |
+| `layout.panes.separatorGripColor` | the separator's colour | **full build** · the three dots in its middle that say it can be dragged; darker than a thin line, they keep it reading as an edge to drag |
 | `layout.panes.separatorWidth` | `1` | **full build** — the dividers' thickness, 1 to 4 CSS pixels: 2 reads as an edge to drag |
 | `layout.minPaneHeight` | two and a half lines of text | **full build** — the least a pane is dragged to, in CSS pixels; a smaller number keeps the two and a half lines. For a chart that writes each pane's name and buttons over it |
 
@@ -495,7 +496,7 @@ Covered in full in [crosshair and interaction](/guide/interaction).
 |---|---|---|
 | `crosshair.mode` | `CrosshairMode.Magnet` | `Normal`, `Magnet`, `MagnetOHLC`, `Hidden` |
 | `crosshair.vertLine.visible` | `true` | |
-| `crosshair.vertLine.color` | `'#737373'` | |
+| `crosshair.vertLine.color` | `'#9ca3af'` | |
 | `crosshair.vertLine.width` | `1` | |
 | `crosshair.vertLine.style` | `LineStyle.Dotted` | |
 | `crosshair.vertLine.labelVisible` | `true` | the tag on the time axis |
