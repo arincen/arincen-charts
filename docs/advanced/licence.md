@@ -78,13 +78,18 @@ widget.on('licence', (licence) => { /* the same, as an event */ });
 
 `verifyLicence(key, { hostname })` is exported too, for checking a key in your own tools: it returns the same object and never throws.
 
+## Paid plans
+
+- **White label**: your own name and logo, on one site with all its subdomains (`broker.com`, `www.`, `en.`, `ar.broker.com`), priced per developer (one to ten), up to 100,000 chart views a month. Bought by card at [en.arincen.com/arincen-charts/advanced/buy](https://en.arincen.com/arincen-charts/advanced/buy); it renews by itself until you cancel.
+- **Business** (more sites and your apps) and the **Trading Platform** (brokers): set up with us.
+
 ## Renewing, more domains
 
-Ask us for a new key; replace the old one where you pass it. Nothing else changes.
+A paid key renews by itself: the chart picks up the new key through the check-in (version 0.2.0 and later). On a site that blocks the check-in, or for more domains or developers, ask us for a new key and replace the old one where you pass it. Nothing else changes.
 
 ## Not DRM
 
-The check keeps honest sites honest and makes the terms visible; it is not copy protection. The licence terms (LICENSE) are what bind, as with any commercial library.
+The check keeps honest sites honest and makes the terms visible; it is not copy protection. The licence terms (LICENSE) are what bind, as with any commercial library: copying or rewriting the code into other software, or removing the Arincen Charts mark without a paid white-label key, is a breach of them, charged at the list price of the plan that covers the use, for the whole time of the use.
 
 ## The check-in
 
