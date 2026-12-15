@@ -30,6 +30,7 @@ export const ADVANCED_PAGES = [
     { file: 'docs/storage.md', page: 'storage', text: 'Where layouts are kept' },
     { file: 'docs/white-label.md', page: 'white-label', text: 'Your colours and brand' },
     { file: 'docs/licence.md', page: 'licence', text: 'Your licence key' },
+    { file: 'docs/mobile.md', page: 'mobile', text: 'In your mobile app' },
     { file: 'docs/trading.md', page: 'trading', text: 'Trading' },
     { file: 'docs/trading-bridge.md', page: 'trading-bridge', text: 'The MetaTrader bridge' },
 ];

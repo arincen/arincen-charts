@@ -62,6 +62,7 @@ Object.keys(FEATURES);   // every name
 | `fundamentals` | a company's figures in the indicator picker (needs your `getFundamentals`, see [Your data (datafeed)](./datafeed)). Off: the chart never calls `getFundamentals` |
 | `patterns` | candlestick and chart patterns in the indicator picker |
 | `company_events` | a company's dividends, splits and fair value along the bottom, from your feed's `getCompanyEvents`. Off: the chart never calls `getCompanyEvents` |
+| `ai` | the AI button and its panel, shown only when you give `ai.ask` (your own model: [Widget options](./widget-options#your-own-ai-button-ai)) |
 
 ## Licensed
 

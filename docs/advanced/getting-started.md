@@ -55,6 +55,7 @@ The datafeed is four methods against your own servers: [Your data (datafeed)](./
 - Keep drawings and layouts on your server: [Where layouts are kept](./storage)
 - Every option and method: [Widget options](./widget-options)
 - Your licence key: [Your licence key](./licence)
+- In your mobile app, with your app's own bars and sheets: [In your mobile app](./mobile)
 
 ## In a framework
 

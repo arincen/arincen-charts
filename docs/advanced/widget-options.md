@@ -34,13 +34,18 @@ const widget = createChartWidget(container, options);
 | `trading` | | trading's own settings: `{ symbolOf, oneClick, defaultQty, instruments, feedPrices, notifications, dictionaries }` (see the trading docs) |
 | `currencyFlag` | | `(code) => url`: a currency's flag (an image URL) for the price scale's currency button and its menu, as arincen.com's; with none, codes and names only |
 | `onAlert` | | `({ symbol, price }) => void`: called by the bell in the top bar; with none there is no bell |
+| `app` | | `{}` in the page a mobile app's WebView opens: the chart's state, lists and settings forms go to the app, its calls come in ([In your mobile app](./mobile)) |
+| `ai` | | `{ name?, ask(request) }`: your own model behind an AI button ([below](#your-own-ai-button-ai)); with none there is no button |
 | `colors` | | `{ up, down, upVolume, downVolume, line }`: the candles' and volume's colours; the reader's own choices in the settings window go over them. `line` is the line of closes drawn where your feed has no opens |
 | `chartType` | candles | how the bars are drawn on a first visit (`CHART_TYPES`) |
 | `indicators` | | what a first visit opens with: `[{ id: 'rsi', inputs: { length: 14 } }]` (ids from `INDICATORS`) |
+| `chartSettings` | | the settings window's defaults for a first visit: `{ background: '#0b1220', crosshairStyle: 'solid', gridVertical: false }` (every name, with its default, in [examples/settings.js](https://www.npmjs.com/package/@arincen/advanced-charts?activeTab=code)); the reader's own choices go over them |
 | `timeZone` | UTC | the clock for an instrument whose `session` is null (crypto, forex); one with a session is drawn on its exchange's clock |
 | `chartOptions` | | the engine's own options, passed to its `createChart` as they are (`layout`, `grid`, `crosshair`…). With a free licence the mark stays: `layout.attributionLogo` is set on, `layout.attributionOffset` is left out, and a `layout.fontFamily` or `textColor` carrying more CSS (`;`, `{`, `!important`, `url(`) is left out |
 
-`chartType` and `indicators` are a first visit's: once the reader has changed the chart, what they left is put back (the `autosave` feature).
+**Every option in one file:** the package ships `examples/settings.js`, every option, part and setting written out with its default and a note, to copy into your project and edit.
+
+`chartType`, `indicators` and `chartSettings` are a first visit's: once the reader has changed the chart, what they left is put back (the `autosave` feature).
 
 ## Methods and properties
 
@@ -110,6 +115,42 @@ Language is chosen when the widget is made: for another, destroy it and make it 
 | `screenshot` | a picture was taken: `{ how, name }` |
 | `notice` | a short message the widget would show the reader ("Layout saved", "Image copied") |
 | `agent` | `widget.agent.run` ran actions: `{ actions }` |
+
+## Your own AI button: `ai`
+
+Give the widget your own model and it gets an AI button: a panel beside the chart where the reader asks about the chart or asks for a change ("add RSI", "draw the trend", "show the weekly"), and can mark a stretch of bars to ask about it alone. We run no model and see no question: each one goes to your `ai.ask`, which asks your model (on your server, with your key) and answers.
+
+```js
+createChartWidget(box, {
+    // …
+    ai: {
+        name: 'Broker AI',                       // the button's and the panel's name (default "AI")
+        ask: (request) => fetch('/chart-ai', {   // your server: examples/ai-server-claude.mjs
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(request),
+        }).then((response) => response.json()),
+    },
+});
+```
+
+`ask(request)` is given:
+
+| | |
+|---|---|
+| `question` | what the reader typed |
+| `chart` | what is on the chart now (`agent.read()`) |
+| `catalog` | what the model may use (`agent.catalog()`) |
+| `tool`, `guide` | the tool and the lines for the system prompt (on your server take them from the package, `AGENT_TOOL` and `AGENT_GUIDE`, not from the page) |
+| `range` | the stretch the reader marked, or null: `from`, `to`, `count`, `change_pct`, `high`, `low` and its bars (the last 500) |
+| `history` | the questions and answers before it in the panel (the last six) |
+| `locale` | the widget's language |
+
+It answers `{ text, actions }`: the words shown to the reader, and the model's actions (its `chart_actions` call's input), which run on the chart as `agent.run()` does them. A plain string is words alone. When it throws, the panel says the AI did not answer.
+
+`examples/ai-server-claude.mjs` is a whole server for Claude (Node, no framework). For OpenAI or Azure OpenAI pass the same tool as a function: `{ type: 'function', function: { name: AGENT_TOOL.name, description: AGENT_TOOL.description, parameters: AGENT_TOOL.input_schema } }`, and answer with the call's parsed arguments as `actions`.
+
+Turn the button off with `features: { disabled: ['ai'] }`; `widget.run('openAi')`, `widget.run('askAi', question)` and `widget.run('closeAi')` work from your own buttons. Each answer is told as `widget.on('ai', ({ question, text, actions }) => …)`.
 
 ## The chart for your own AI: `widget.agent`
 
