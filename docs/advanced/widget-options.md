@@ -35,6 +35,7 @@ const widget = createChartWidget(container, options);
 | `currencyFlag` | | `(code) => url`: a currency's flag (an image URL) for the price scale's currency button and its menu, as arincen.com's; with none, codes and names only |
 | `onAlert` | | `({ symbol, price }) => void`: called by the bell in the top bar; with none there is no bell |
 | `app` | | `{}` in the page a mobile app's WebView opens: the chart's state, lists and settings forms go to the app, its calls come in ([In your mobile app](./mobile)) |
+| `studio` | | with a licence that has Studio: the picture's brand and look, `{ brand?, colors?, font?, designs? }` ([below](#studio-pictures-to-post-studio)) |
 | `ai` | | `{ name?, ask(request) }`: your own model behind an AI button ([below](#your-own-ai-button-ai)); with none there is no button |
 | `colors` | | `{ up, down, upVolume, downVolume, line }`: the candles' and volume's colours; the reader's own choices in the settings window go over them. `line` is the line of closes drawn where your feed has no opens |
 | `chartType` | candles | how the bars are drawn on a first visit (`CHART_TYPES`) |
@@ -151,6 +152,33 @@ It answers `{ text, actions }`: the words shown to the reader, and the model's a
 `examples/ai-server-claude.mjs` is a whole server for Claude (Node, no framework). For OpenAI or Azure OpenAI pass the same tool as a function: `{ type: 'function', function: { name: AGENT_TOOL.name, description: AGENT_TOOL.description, parameters: AGENT_TOOL.input_schema } }`, and answer with the call's parsed arguments as `actions`.
 
 Turn the button off with `features: { disabled: ['ai'] }`; `widget.run('openAi')`, `widget.run('askAi', question)` and `widget.run('closeAi')` work from your own buttons. Each answer is told as `widget.on('ai', ({ question, text, actions }) => …)`.
+
+## Studio, pictures to post: `studio`
+
+With a licence that includes Studio, the top bar has a Studio button. The reader makes a picture of their chart to post, in arincen.com's designs: they choose its format (post, story, YouTube, X / Facebook), its design, the words on it and what it shows. Its Video tab makes a short film of the same chart (the bars coming in one by one, the price drawn by a pen, a zoom out, a focus on the reader's drawing, or still; 5 to 30 seconds), recorded in the browser as MP4 or WebM, which ends on a card with your name, logo and site; it can go through up to five instruments the reader prepared, one after another. Or the reader records themselves: their microphone and camera over their live chart, switching scenes (their camera, the chart with them in a corner, the chart alone, split screen), up to five minutes. Then they can edit it: each part's scene, speed and way in, a part split or taken out, words on the video, stickers, trading badges (BUY, SELL, TARGET HIT…), effects with their sounds (confetti, fireworks…) and a price counter, moved by a drag on the preview, an intro card (the title and your name) and an end card (your logo and site), or the reader's own short video in their place, a clearer voice, the pauses removed, undo and redo. Nothing is uploaded: the camera, the voice and the video stay in the reader's browser until they download or share it. The look is yours, set once here; the reader does not change it.
+
+```js
+createChartWidget(box, {
+    // …
+    brand: { name: 'Your Broker', logo: '/images/logo.png', url: 'https://your-site.com' },
+    studio: {
+        colors: { background: '#0b1220', text: '#f8fafc', accent: '#0a7cff' },   // or { light: {…}, dark: {…} }
+        font: 'modern',                                                          // 'clean', 'modern' or 'elegant'
+        designs: ['classic', 'minimal', 'news'],                                 // the designs offered (all eight when left out)
+    },
+});
+```
+
+| `studio` | |
+|---|---|
+| `brand` | `{ name, logo, logoDark?, url }` on the picture, over the widget's own `brand` |
+| `colors` | the picture's background, text and accent; Arincen's in the reader's theme when left out |
+| `font` | the picture's face. `modern` draws in Inter and IBM Plex Sans Arabic when your page has loaded them, in the system's face otherwise |
+| `designs` | of `classic`, `minimal`, `bold`, `luxury`, `neon`, `news`, `signal`, `split` |
+
+With the widget's own mark on (a licence without white label) the picture's footer says "Powered by Arincen"; with a white-label licence it carries your logo and name instead. Your logo must be on your own site: a picture made with an image from another site cannot be saved. The reader downloads, copies or shares the picture; each is told as `widget.on('studio', ({ how, format, design, symbol, name, blob }) => …)` (`how: 'video'` with the video's `blob` once one is made, `how: 'recording'` once the reader has recorded themselves, `how: 'edited'` once they have edited it), so you can post it from your own app too. Recording needs a browser that records a canvas (Chrome, Edge, Safari, Firefox). `widget.run('openStudio')` opens it from your own button.
+
+Studio's code is loaded only when a reader first opens it, and its Video tab's only when that tab is first shown.
 
 ## The chart for your own AI: `widget.agent`
 
