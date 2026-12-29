@@ -8,7 +8,7 @@ editLink: false
 
 On a public website the free chart needs a free key: register the website at [en.arincen.com/arincen-charts/advanced/register](https://en.arincen.com/arincen-charts/advanced/register) (its address, your email, the terms accepted) and the key for it arrives at once, by email and on the page. It keeps the Arincen Charts mark and its link on, which must stay. Without a key the chart shows, over itself, how to get one. On your own computer (`localhost`, `127.0.0.1`, a `.test` or `.localhost` name, a local file) it works without a key, so you can try it first.
 
-A white-label or trading licence comes as a key too. Either kind is passed to the widget:
+A paid licence comes as a key too. Either kind is passed to the widget:
 
 ```js
 createChartWidget(box, { engine, datafeed, symbol: 'AAPL', licenceKey: 'eyJ2IjoxLC…' });
@@ -80,12 +80,23 @@ widget.on('licence', (licence) => { /* the same, as an event */ });
 
 ## Paid plans
 
-- **White label**: your own name and logo, on one site with all its subdomains (`broker.com`, `www.`, `en.`, `ar.broker.com`), priced per developer (one to ten), up to 100,000 chart views a month. Bought by card at [en.arincen.com/arincen-charts/advanced/buy](https://en.arincen.com/arincen-charts/advanced/buy); it renews by itself until you cancel.
-- **Business** (more sites and your apps) and the **Trading Platform** (brokers): set up with us.
+- **Developer**: the Arincen Charts mark comes off (your own logo does not go on), on one site with all its subdomains (`broker.com`, `www.`, `en.`, `ar.broker.com`). Priced by your developers and your chart views a month, from 10,000 to 500,000.
+- **Business**: your own name and logo, any number of developers, sites and apps, 1,000,000 chart views a month.
+- **Unlimited**: Business with no limit on chart views.
+- **Studio** can be added to any of them.
+- **Trading Platform** (brokers): set up together with us.
 
-## Renewing, more domains
+All but the Trading Platform are bought by card, monthly or yearly, at [en.arincen.com/arincen-charts/advanced/buy](https://en.arincen.com/arincen-charts/advanced/buy). A plan renews by itself until you cancel. To pay by wire transfer, every three months, [contact us](https://en.arincen.com/call-us).
 
-A paid key renews by itself: the chart picks up the new key through the check-in (version 0.2.0 and later). On a site that blocks the check-in, or for more domains or developers, ask us for a new key and replace the old one where you pass it. Nothing else changes.
+With any paid key, take the mark off with `features: { disabled: ['branding'] }`.
+
+If your pages pass your chart views, the chart keeps working and we tell you by email.
+
+## Renewing, changing your plan
+
+A paid key renews by itself: the chart picks up the new key through the check-in (version 0.2.0 and later). On a site that blocks the check-in, replace the old key with the one in our email.
+
+To change your developers, chart views, websites or plan, add Studio, or cancel, open "Change or cancel your plan" in your key email. A bigger plan starts at once and you pay the difference for the rest of your period; a smaller one starts at your next renewal. After a change, put the new key from the email in place of the old one.
 
 ## Not DRM
 
@@ -95,7 +106,7 @@ The check keeps honest sites honest and makes the terms visible; it is not copy 
 
 Each page that shows the chart tells arincen.com, once, which website it is on: the website's address, the package's version and the key's id (none without a key). Nothing else is sent, no cookies, nothing about the page's readers. We use it to know which websites use the chart and with which key. Your own computer (`localhost`, a `.test` name) never sends it, and the chart works the same when it is blocked or fails.
 
-On a paid licence (White label, Business, Trading Platform) its answer also brings your renewed key: when you renew, the chart keeps the new key in the browser and uses it from the next page on, so you never paste a key again (version 0.2.0 and later). Each page is counted towards your plan's chart views a month.
+On a paid licence its answer also brings your renewed key: when you renew, the chart keeps the new key in the browser and uses it from the next page on, so you never paste a key again (version 0.2.0 and later). Each page is counted towards your plan's chart views a month.
 
 **If your site has a Content Security Policy**, allow the check-in's address, or renewed keys cannot reach the chart:
 

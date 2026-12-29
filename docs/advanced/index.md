@@ -22,11 +22,11 @@ It is self-hosted and it is the chart only:
 | **[Arincen Charts](https://www.npmjs.com/package/@arincen/charts)** (free library, MIT) | The charting engine this package is built on, on its own. |
 | **Widgets hosted by us** | A chart in an iframe or a script tag, with our data. Not this package. |
 | **Advanced chart, free** | This package with no licence key: everything below except the paid parts, with the Arincen Charts mark and its link on the chart. The mark and link must stay. |
-| **Advanced chart, white label** (paid) | Your own logo or none; the mark comes off. Needs a licence key for your domains. |
+| **Advanced chart, paid** | The mark comes off (Developer), or your own logo goes on (Business, Unlimited). Needs a licence key for your domains. |
 | **Trading platform** (paid) | The advanced chart with trading: orders and positions on the chart, through your broker connection. Needs a licence key. |
-| **Studio** (paid add-on) | Picture and video designs made from the chart, for sharing. Its licence grant exists; the Studio itself is not in 0.1.0. |
+| **Studio** (paid add-on) | Pictures and videos made from the chart, ready to post, in your brand. Added to any paid plan. |
 
-Prices and terms: [contact us](https://en.arincen.com/arincen-charts/advanced).
+Prices, and buying by card: [Arincen Advanced Charts](https://en.arincen.com/arincen-charts/advanced).
 
 ## Quick start
 

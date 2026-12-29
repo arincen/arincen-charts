@@ -71,10 +71,10 @@ These follow the licence key, whatever you ask (see [Your licence key](./licence
 | Name | Default | |
 |---|---|---|
 | `trading` | off | on with a licence that grants trading (and then on unless you turn it off); the trading panel also needs your `broker` |
-| `studio` | off | on with a licence that grants Studio (and then on unless you turn it off); the Studio itself is not in 0.1.0 |
-| `branding` | on | the Arincen Charts mark and link. With no licence, or one without white label, it is always on, whatever you ask. With a white-label licence you may turn it off (`disabled: ['branding']`) and pass your own `brand` |
+| `studio` | off | on with a licence that has Studio (and then on unless you turn it off) |
+| `branding` | on | the Arincen Charts mark and link. With no licence, or a free one, it is always on, whatever you ask. With a paid licence you may turn it off (`disabled: ['branding']`), and with Business, Unlimited or the Trading Platform show your own `brand` |
 
-Asking for `trading` or `studio` in `enabled` without the licence does nothing; turning `branding` off without a white-label licence does nothing.
+Asking for `trading` or `studio` in `enabled` without the licence does nothing; turning `branding` off without a paid licence does nothing.
 
 ## In code
 

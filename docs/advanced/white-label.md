@@ -76,10 +76,10 @@ Load the font on your page as you load any web font; the widget only names it.
 
 ## Your logo
 
-With no licence key, or one without the white-label grant, the chart shows the Arincen Charts mark and its link, whatever you pass. With a white-label licence:
+With no licence key, or a free one, the chart shows the Arincen Charts mark and its link, whatever you pass. With a paid licence:
 
 - the mark comes off when you turn off the `branding` feature: `features: { disabled: ['branding'] }`;
-- `brand` puts your own mark on the chart, linking where you say:
+- with Business, Unlimited or the Trading Platform, `brand` puts your own mark on the chart, linking where you say (a Developer licence shows none):
 
 ```js
 createChartWidget(box, {
@@ -89,7 +89,7 @@ createChartWidget(box, {
 });
 ```
 
-`brand` is `{ name?, logo?, url? }`; a name, a logo or both. Without `url` it is not a link. With the white-label grant and `branding` left on, our mark stays and yours is not shown.
+`brand` is `{ name?, logo?, url? }`; a name, a logo or both. Without `url` it is not a link. With `branding` left on, our mark stays and yours is not shown.
 
 ## Words
 

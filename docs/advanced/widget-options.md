@@ -29,7 +29,7 @@ const widget = createChartWidget(container, options);
 | `storage` | the browser's | where drawings, layouts and settings are kept: `{ get, set, remove }` ([Where layouts are kept](./storage)) |
 | `id` | the box's `id` | this widget's own name in the browser's storage. With several widgets on one page, give each an `id` (or its box an `id`): each then keeps its own indicators, layouts and drawings |
 | `licenceKey` | | your licence key; `licenseKey` is read too ([Your licence key](./licence)) |
-| `brand` | | `{ name, logo, url }`: your own mark, with a white-label licence and `branding` off |
+| `brand` | | `{ name, logo, url }`: your own mark, with `branding` off, on Business, Unlimited or the Trading Platform |
 | `broker` | | your broker connection, for trading (needs a trading licence): `createPaperBroker`, `createTradingViewBroker`, `createCTraderBroker`, `createMtBridgeBroker`, or your own (`checkBroker` says what it lacks) |
 | `trading` | | trading's own settings: `{ symbolOf, oneClick, defaultQty, instruments, feedPrices, notifications, dictionaries }` (see the trading docs) |
 | `currencyFlag` | | `(code) => url`: a currency's flag (an image URL) for the price scale's currency button and its menu, as arincen.com's; with none, codes and names only |
@@ -176,7 +176,7 @@ createChartWidget(box, {
 | `font` | the picture's face. `modern` draws in Inter and IBM Plex Sans Arabic when your page has loaded them, in the system's face otherwise |
 | `designs` | of `classic`, `minimal`, `bold`, `luxury`, `neon`, `news`, `signal`, `split` |
 
-With the widget's own mark on (a licence without white label) the picture's footer says "Powered by Arincen"; with a white-label licence it carries your logo and name instead. Your logo must be on your own site: a picture made with an image from another site cannot be saved. The reader downloads, copies or shares the picture; each is told as `widget.on('studio', ({ how, format, design, symbol, name, blob }) => …)` (`how: 'video'` with the video's `blob` once one is made, `how: 'recording'` once the reader has recorded themselves, `how: 'edited'` once they have edited it), so you can post it from your own app too. Recording needs a browser that records a canvas (Chrome, Edge, Safari, Firefox). `widget.run('openStudio')` opens it from your own button.
+With the widget's own mark on (`branding` left on) the picture's footer says "Powered by Arincen"; with it off it carries your logo and name instead. Your logo must be on your own site: a picture made with an image from another site cannot be saved. The reader downloads, copies or shares the picture; each is told as `widget.on('studio', ({ how, format, design, symbol, name, blob }) => …)` (`how: 'video'` with the video's `blob` once one is made, `how: 'recording'` once the reader has recorded themselves, `how: 'edited'` once they have edited it), so you can post it from your own app too. Recording needs a browser that records a canvas (Chrome, Edge, Safari, Firefox). `widget.run('openStudio')` opens it from your own button.
 
 Studio's code is loaded only when a reader first opens it, and its Video tab's only when that tab is first shown.
 
