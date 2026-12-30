@@ -53,12 +53,12 @@ const widget = createChartWidget(document.getElementById('chart'), {
 
 The box you pass needs a height; the chart fills it.
 
-In Arabic, load the Arabic words (a file of their own, so an English page never downloads them):
+In another language, load its words. 23 languages are included, each a file of its own, so a page downloads only the one it shows ([the list](./white-label#words)):
 
 ```js
-import ar from '@arincen/advanced-charts/words/ar';
+import { createChartWidget, loadWords } from '@arincen/advanced-charts';
 
-createChartWidget(box, { engine, datafeed, symbol: '2222', locale: 'ar', words: ar });
+createChartWidget(box, { engine, datafeed, symbol: 'AAPL', locale: 'es', words: await loadWords('es') });
 ```
 
 ## Your datafeed in four methods

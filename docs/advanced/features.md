@@ -47,6 +47,7 @@ Object.keys(FEATURES);   // every name
 | `left_toolbar` | the drawing tools down the side |
 | `drawing_bar` | the floating bar over a picked drawing (colour, width, style…) |
 | `object_tree` | the object tree (the list of drawings and indicators), and its entries in the menus |
+| `price_plus` | the **+** on the price scale: an alert (with `onAlert`), an order (with trading) or a line at that price |
 | `context_menu` | the chart's menu on a long press or right click |
 | `keyboard_shortcuts` | every key of the chart: undo and redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y), Delete, the Alt+letter tools, and the replay's keys (Space, Shift+→, Escape). Off: none of them; Escape still puts a drawing tool down |
 | `autosave` | the chart kept as the reader leaves it and put back next time (see [Where layouts are kept](./storage)) |

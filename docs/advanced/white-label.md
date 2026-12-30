@@ -93,13 +93,20 @@ createChartWidget(box, {
 
 ## Words
 
-Everything the widget says is in a dictionary. English is in the package; Arabic is its own file, loaded only by a page that imports it:
+Everything the widget says is in a dictionary. 23 languages are included: Arabic `ar`, Chinese (simplified `zh-Hans`, traditional `zh-Hant`), Dutch `nl`, English `en`, French `fr`, German `de`, Hebrew `he`, Hindi `hi`, Indonesian `id`, Italian `it`, Japanese `ja`, Korean `ko`, Malay `ms`, Persian `fa`, Polish `pl`, Portuguese (Brazil) `pt`, Russian `ru`, Spanish `es`, Swedish `sv`, Thai `th`, Turkish `tr`, Vietnamese `vi`. English is in the chart; each of the others is its own file, downloaded only when asked for:
 
 ```js
-import ar from '@arincen/advanced-charts/words/ar';
+import { createChartWidget, loadWords } from '@arincen/advanced-charts';
 
-createChartWidget(box, { engine, datafeed, symbol: 'AAPL', locale: 'ar', words: ar });
+const locale = 'es';
+createChartWidget(box, { engine, datafeed, symbol: 'AAPL', locale, words: await loadWords(locale) });
 ```
+
+`loadWords` takes your page's locale as it is: `es-MX` gets Spanish, `zh-TW` traditional Chinese, and a language we do not have gets `undefined`, which leaves the chart in English. `LANGUAGES` lists them with their own names (`{ code: 'es', name: 'Español' }`) for a language menu. You can also import a file yourself: `import es from '@arincen/advanced-charts/words/es'`. Trading's words are in the same file.
+
+Before clients trade real money in a language, have someone who speaks it read the trading words (`trading` in its file) as your brokerage says them, and change any with `translations.trading`.
+
+Dates follow the language, with the Gregorian calendar and the digits 0-9; prices are written `1,234.56` in every language, the same on the axis, the legend and the order ticket.
 
 `locale` sets the language's direction too: Arabic, Persian, Hebrew, Urdu and the other right-to-left languages lay the widget out right to left (`isRtlLocale`).
 
@@ -109,6 +116,6 @@ Your own words over ours, by their path in the dictionary:
 translations: { indicators: 'Studies', compare: 'Add symbol', chart_types: { candles: 'Japanese candles' } }
 ```
 
-Another language is a whole dictionary of the same shape passed as `words` (with its `locale`); a word it does not have falls back to English, and a word missing everywhere shows its path, so a gap is seen rather than an empty button. `createWords({ locale, words, translations })` builds the same lookup the widget uses, for your own controls around it.
+A language beyond these is a whole dictionary of the same shape passed as `words` (with its `locale`); a word it does not have falls back to English, and a word missing everywhere shows its path, so a gap is seen rather than an empty button. `createWords({ locale, words, translations })` builds the same lookup the widget uses, for your own controls around it.
 
-The English dictionary is in `dist/types/ui/words/en.d.ts` (its shape) and the Arabic one in `@arincen/advanced-charts/words/ar`.
+The English dictionary is in `dist/types/ui/words/en.d.ts` (its shape) and each other language's in `@arincen/advanced-charts/words/<code>`.

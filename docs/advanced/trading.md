@@ -6,7 +6,7 @@ editLink: false
 
 # Trading
 
-With a trading licence, the chart trades: Buy and Sell at the end of the top bar with your bid and ask, an order ticket, positions and orders drawn on the chart (drag an order or a take profit to move it, × to close), and a panel of positions, orders, history and the account under the chart.
+With a trading licence, the chart trades: Buy and Sell on the chart with your bid, your ask and the spread; an order ticket beside the chart; positions and orders drawn on it (drag an order or a take profit to move it, ⇅ to reverse, × to close); and a panel of positions, orders, history, the account and a notifications log under it. It works for an account with leverage and for one without.
 
 **The chart never executes a trade.** Every press is a request to your broker connection, and what the chart draws is what your broker then says. Your servers fill, refuse and keep the books.
 
@@ -47,12 +47,17 @@ Every one of them is the same `Broker` to the chart, so you can start on paper a
 | Setting | What it does |
 |---|---|
 | `symbolOf(chartSymbol, symbolInfo)` | your broker's name for the chart's instrument, when they differ (`'EURUSD'` → `'EURUSD.m'`) |
+| `buttons` | `'topbar'`: Buy and Sell at the end of the top bar, not on the chart |
+| `brand` | `{ name, logo }`: your name and logo on the panel |
+| `chartSymbolOf(brokerSymbol)` | `symbolOf` the other way: pressing a position's symbol opens it on the chart |
 | `oneClick` | Buy and Sell place a market order at once, without the ticket; the quantity is checked first as the ticket would (above zero, at least the smallest, on its step, at most the largest) and a wrong one is said, not sent |
 | `defaultQty` | the quantity box's first value (else the instrument's smallest) |
 | `instruments` | `{ [symbol]: Instrument }`, for a broker with no `instrument()` |
 | `feedPrices` | `false`: the paper broker is not fed the chart's prices (you feed it) |
-| `notifications` | `false`: no note on the chart when an order fills or is refused |
-| `dictionaries` | `{ [language]: words }`: trading's words in a language beyond ours, added to ours (one named `ar` is laid over our Arabic, never in its place); what a language lacks is in English |
+| `notifications` | `false`: no note on the chart when an order fills or is refused; the panel's notifications log still keeps it |
+| `fills` | `false`: the trader's buys and sells are not marked on the chart's bars |
+| `dragSwitchesType` | `false`: a limit dragged across the price is refused; by default it becomes a stop there, and a stop a limit |
+| `dictionaries` | `{ [language]: words }`: trading's words in a language beyond the package's 23, added to ours (one named `ar` is laid over our Arabic, never in its place); what a language lacks is in English |
 
 Your own words over ours go in `translations.trading` (the keys are those of `TRADING_WORDS.en` in `trading/words.js`):
 
@@ -60,11 +65,35 @@ Your own words over ours go in `translations.trading` (the keys are those of `TR
 createChartWidget(box, { …, locale: 'ar', translations: { trading: { buy: 'شراء الآن' } } });
 ```
 
-The commands `widget.run('openOrderTicket', 'buy' | 'sell', 'market' | 'limit' | 'stop')` and `widget.run('toggleTradingPanel')` open the ticket and fold the panel from your own buttons.
+The commands `widget.run('openOrderTicket', 'buy' | 'sell', 'market' | 'limit' | 'stop' | 'stop_limit')` and `widget.run('toggleTradingPanel')` open the ticket and fold the panel from your own buttons.
+
+## With leverage and without
+
+The account says which it is: `accountInfo().type`, `'margin'` (the default) or `'cash'`. The ticket, the panel and the buttons follow it.
+
+| | `'margin'` | `'cash'` |
+|---|---|---|
+| The ticket says | order value, margin needed, leverage, free margin after | order value, cash available, cash after; on a sale, what the trader receives, owns and keeps |
+| 25% to 100% | of what the free margin opens | of what the cash buys, or of what is owned |
+| The panel's figures | equity, balance, today, open P/L, margin, free margin, margin level, leverage | account value, cash available, holdings, today, open P/L |
+| Selling | opens or reduces a position | only what is owned, with no take profit or stop loss of its own |
+| Reverse button | yes, with a `reversePosition` | no |
+
+An amount the chart cannot work out from what your broker says (no leverage given, an instrument in another currency than the account's) is shown as `—` or left out, never guessed. With a `marginCallLevel`, the trader is warned once when the margin level comes down to it.
+
+Which order types and durations the ticket offers is your broker's to say, in `capabilities`. With none, it offers market, limit and stop, and no duration, as before 0.6.0.
 
 ## What the trader sees
 
-- **The ticket** shows what the order makes or loses at each level, signed, from where it opens: at the stop loss a loss (`-20.00`), at the take profit a gain (`+50.00`), and the reward to risk only when the one is a gain and the other a loss. A take profit can be valid (above a buy's bid) yet close at a loss when the spread is wider than its distance from the price: its reward is then below zero and the ticket says so in a warning (`tp_at_loss`), it never shows it as a gain. Levels are checked against where the position will close (a buy's bid), prices go on the instrument's `tickSize` when it has one, and a level set in pips keeps every digit of the pip (25 pips under 1.0990 is 1.0965), whatever decimals the screen guessed. In "Protect position" (an open position's take profit and stop loss) what the levels make or lose, and their pips, are measured from the position's average price; they are still checked against where it closes now, and a level newly ticked starts there.
+- **The ticket** stands beside the chart, and comes up from the bottom of the screen where the widget is narrower than 640 pixels. The quantity is written in units, as an amount of money or as a share of the most the account allows.
+- **The panel** keeps the trader's choices: which columns, hidden amounts, the open tab. It opens over the whole widget, and downloads the list shown as a CSV file. On a phone its rows are cards.
+
+- **Orders at a price**: the **+** on the price scale and the right-click menu list the orders that can stand at that price (above it a sell limit, a buy stop, a buy stop limit; below it a buy limit, a sell stop, a sell stop limit), each with the margin or the cost of the ticket's quantity, and only those your `capabilities` offer and the account can carry. Pressing one opens the ticket to check it; with `oneClick` it is sent at once. The **+** also has an alert (when you pass `onAlert`) and a horizontal line; the feature `price_plus: false` takes it off, and the reader's own setting too.
+- **The order on the chart before it is sent**: while the ticket is open its price, take profit and stop loss are lines on the chart. Drag one and the ticket follows, and the other way round, with the money and the share of the account at risk written on the line; ✓ sends it.
+- **Dragging a working order across the price** turns a limit into a stop and a stop into a limit. A broker cannot change an order's type, so it is two requests: cancel, then place. If the new one is refused, the old one is placed again, and the trader is told.
+- **Closing**: a position can be closed in part (a quarter, half, three quarters or a quantity), and with two positions or more all of them at once; one your broker refuses to close is named.
+- **Buys and sells on the bars**: each fill is marked on its bar, several on one bar as one mark with their count, with the price, quantity and time on a card. They come from `executions(symbol)`, or, where your broker has none, from `history()` and the open positions.
+- **Risk and reward**: the ticket shows what the order makes or loses at each level, signed, from where it opens: at the stop loss a loss (`-20.00`), at the take profit a gain (`+50.00`), and the reward to risk only when the one is a gain and the other a loss. A take profit can be valid (above a buy's bid) yet close at a loss when the spread is wider than its distance from the price: its reward is then below zero and the ticket says so in a warning (`tp_at_loss`), it never shows it as a gain. Levels are checked against where the position will close (a buy's bid), prices go on the instrument's `tickSize` when it has one, and a level set in pips keeps every digit of the pip (25 pips under 1.0990 is 1.0965), whatever decimals the screen guessed. In "Protect position" (an open position's take profit and stop loss) what the levels make or lose, and their pips, are measured from the position's average price; they are still checked against where it closes now, and a level newly ticked starts there.
 - **Decimals**: the instrument's `digits`, else its `tickSize`'s, else the chart's symbol's; with none of them, a guess that never cuts a digit off (one more than the pip's decimals, every decimal the price has, at least two: a coin at 0.00001234 keeps its eight).
 - **Open profit** is your broker's (`position.pl`). Where it gives none, the chart counts it from the quote, which is in the instrument's currency: it is shown only when that is the account's currency (or the instrument names none). When they differ, the line and the row show `—`, never another currency's amount written as the account's money. The take profit and stop loss labels (while dragged too) say `· —` then in place of an amount, and so does the position line when the broker gives no P/L of its own.
 - **A filled order whose protection was refused** (`placeOrder`'s `warning`) closes the ticket and is said as a warning: the position is shown open, without its take profit and stop loss.
@@ -72,11 +101,11 @@ The commands `widget.run('openOrderTicket', 'buy' | 'sell', 'market' | 'limit' |
 
 ## Writing a connection: the `Broker`
 
-Nine methods, async but for `subscribe`, and four optional. A refusal is a rejected promise: its `message` is shown to the trader as it is, so write it for a trader. Give it a `code` from the list below and the trader reads it in their own language instead.
+Nine methods, async but for `subscribe`, and the rest optional. A refusal is a rejected promise: its `message` is shown to the trader as it is, so write it for a trader. Give it a `code` from the list below and the trader reads it in their own language instead.
 
 | Method | Returns / does |
 |---|---|
-| `accountInfo()` | `{ currency, balance, equity, margin, freeMargin, marginLevel, pl }` (`marginLevel` in percent, `null` with no margin used) |
+| `accountInfo()` | `{ currency, balance, equity, margin, freeMargin, marginLevel, pl }` (`marginLevel` in percent, `null` with no margin used); optional: `type` `'margin'\|'cash'`, `leverage`, `availableCash`, `holdings` (a cash account's), `dailyPl`, `marginCallLevel`, `hedging` |
 | `positions()` | `[{ id, symbol, side: 'buy'\|'sell', qty, avgPrice, takeProfit?, stopLoss?, pl? }]`: `pl` the open profit in the account's currency; leave it out and the chart counts it from your quotes |
 | `orders()` | the working orders: `[{ id, symbol, side, type: 'market'\|'limit'\|'stop', qty, limitPrice?, stopPrice?, takeProfit?, stopLoss?, status }]` |
 | `history()` *(optional)* | closed trades and finished orders: `[{ id, symbol, side, qty, openPrice?, price, time, pl?, status? }]`, newest first, `time` in seconds |
@@ -84,10 +113,13 @@ Nine methods, async but for `subscribe`, and four optional. A refusal is a rejec
 | `modifyOrder(id, { qty?, limitPrice?, stopPrice?, takeProfit?, stopLoss? })` | a field left out stays; `null` takes a take profit or stop loss away |
 | `cancelOrder(id)` | |
 | `closePosition(id, qty?)` | the whole position when no `qty` |
+| `reversePosition(id)` *(optional)* | closes the position and opens the same the other way; with it, a position has a reverse button |
 | `modifyPosition(id, { takeProfit?, stopLoss? })` | left out stays; `null` takes it away |
 | `subscribe(listener)` | returns the function that stops it; the events are below |
-| `instrument(symbol)` *(optional)* | `{ minQty, qtyStep, maxQty?, pipSize, contractSize, currency?, digits?, tickSize? }`: the ticket counts in its steps and its pips |
-| `quotes(symbol, onQuote)` *(optional)* | calls `onQuote({ bid, ask, time? })` as prices come; returns the function that stops it. Shown on Buy and Sell |
+| `instrument(symbol)` *(optional)* | `{ minQty, qtyStep, maxQty?, pipSize, contractSize, currency?, digits?, tickSize?, leverage? }`: the ticket counts in its steps and its pips |
+| `executions(symbol)` *(optional)* | the instrument's fills, `[{ id, symbol, side, qty, price, time }]`, `time` in seconds: marked on the bars |
+| `quotes(symbol, onQuote)` *(optional)* | calls `onQuote({ bid, ask, time?, previousClose? })` as prices come; returns the function that stops it. Shown on Buy and Sell |
+| `capabilities` *(optional, not a method)* | `{ orderTypes: ['market', 'limit', 'stop', 'stop_limit'], durations: ['gtc', 'day'], partialClose: true }`: what the ticket offers; `partialClose: false` where `closePosition` cannot take a `qty`. `placeOrder` then gets the `duration`; a `'stop_limit'` has both a `stopPrice` and a `limitPrice` |
 | `destroy()` *(optional)* | the widget never calls it: the connection is yours and outlives a widget |
 
 `contractSize` is the money one whole price unit moves one unit of quantity by: 100 000 for a standard forex lot, 100 for gold quoted per ounce and traded in lots of 100 ounces, 1 for a share.
@@ -103,7 +135,7 @@ Nine methods, async but for `subscribe`, and four optional. A refusal is a rejec
 { type: 'notification', message, level: 'info' | 'error' }
 ```
 
-**Refusal codes** the chart has words for (English and Arabic): `qty_invalid`, `qty_min` (values `{ min }`), `qty_max` (`{ max }`), `qty_step` (`{ step }`), `qty_close`, `qty_left` (`{ min }`: a partial close would leave less than the smallest quantity), `qty_turn` (`{ min }`: turned round, the new position would be less than the smallest quantity), `price_invalid`, `limit_side_buy`, `limit_side_sell`, `stop_side_buy`, `stop_side_sell`, `tp_side_buy`, `tp_side_sell`, `sl_side_buy`, `sl_side_sell`, `reduce_brackets`, `protection_refused`, `no_price`, `margin`, `not_found`, `symbol`, `side`, `type`, `auth` (a sign-in refused or expired: also as the `code` of a `connection` event). Pass the values as `error.values`.
+**Refusal codes** the chart has words for, in each of its languages: `qty_invalid`, `qty_min` (values `{ min }`), `qty_max` (`{ max }`), `qty_step` (`{ step }`), `qty_close`, `qty_left` (`{ min }`: a partial close would leave less than the smallest quantity), `qty_turn` (`{ min }`: turned round, the new position would be less than the smallest quantity), `price_invalid`, `limit_side_buy`, `limit_side_sell`, `stop_side_buy`, `stop_side_sell`, `tp_side_buy`, `tp_side_sell`, `sl_side_buy`, `sl_side_sell`, `reduce_brackets`, `protection_refused`, `no_price`, `margin`, `not_found`, `symbol`, `side`, `type`, `auth` (a sign-in refused or expired: also as the `code` of a `connection` event). Pass the values as `error.values`.
 
 **Prices** are always in the instrument's own currency, between the chart and the broker: every price your broker sends and every price the chart sends it. When the reader shows the chart in another currency (its currency menu), the chart's prices are taken back to the instrument's before they reach the broker (the paper broker's feed, the chart's last price standing in for a quote, the ticket's estimates), and only the lines on the chart convert, once, to draw in the one shown; a line dragged there is sent back in the instrument's. A price that comes for a new instrument before the chart has said it changed is never taken as the old one's.
 
@@ -114,6 +146,8 @@ Nine methods, async but for `subscribe`, and four optional. A refusal is a rejec
 ```js
 const broker = createPaperBroker({
     balance: 10000, currency: 'USD', leverage: 100,
+    accountType: 'margin',                             // 'cash': no leverage, only what the money buys, only what is owned sold
+    marginCallLevel: 100, stopOutLevel: 50,            // optional: warn, and close the worst position, at these margin levels
     hedging: false,                                    // true: a position per fill, as a MetaTrader hedging account
     instruments: { EURUSD: { minQty: 0.01, qtyStep: 0.01, pipSize: 0.0001, contractSize: 100000, spread: 0.0001 } },
     defaultInstrument: { minQty: 1, qtyStep: 1, pipSize: 0.01, contractSize: 1 },
@@ -128,6 +162,10 @@ Everything is in memory and nothing is sent anywhere. The sums, so a trader can 
 - margin = average price × qty × contract size ÷ leverage; equity = balance + open profit; free margin = equity − margin; margin level = equity ÷ margin × 100;
 - a limit fills once reached, at the limit or better across a gap; a stop once passed, at the stop or worse across a gap;
 - a take profit or stop loss closes the position at the closing price the moment it is reached;
+- a cash account: a buy takes its whole cost from the cash, a working buy keeps its cost aside and a working sale its shares; account value = cash + what the holdings are worth now;
+- a stop limit waits for its stop, then works as a limit; a day order is gone at the end of the day (UTC), in the history as expired;
+- an instrument's own `leverage` goes before the account's; at `stopOutLevel` the position losing most is closed, then the next, until the level is above it;
+- today's profit = the account now less the account when the day began (UTC);
 - netting by default: an opposite order reduces the position, closes it or turns it round, the profit realised as it goes; turned round, the margin of the part it closes counts as free for the part it opens;
 - quantities: an order that only reduces cannot carry its own take profit or stop loss (`reduce_brackets`); it may not leave less than the smallest quantity (`qty_left`), nor may a turn-round open less (`qty_turn`); a partial close is at least the smallest quantity (`qty_min`) and leaves nothing or at least the smallest (`qty_left`), and the fill it reports is the amount really closed; a pending order that, by the time its price is reached, would leave or open less than the smallest quantity (the position was closed in part by hand meanwhile) is cancelled, never filled for another quantity: it goes to the history as rejected and the reason is told as a notification;
 - fills, closes and history are stamped when they happen (the clock), not with the time of the price that caused them (a day bar's open); a quote keeps its own time;
@@ -146,6 +184,7 @@ import { createTradingViewBroker } from '@arincen/advanced-charts/trading';
 const broker = createTradingViewBroker(
     (host, quotes) => new MyTradingViewBroker(host, quotes),
     { datafeedQuotes: myQuotesApi },   // optional: the IDatafeedQuotesApi your adapter is given; also prices Buy and Sell
+                                      // partialClose: true where your closePosition takes an amount
 );
 ```
 
