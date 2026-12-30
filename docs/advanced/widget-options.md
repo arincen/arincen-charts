@@ -31,7 +31,7 @@ const widget = createChartWidget(container, options);
 | `licenceKey` | | your licence key; `licenseKey` is read too ([Your licence key](./licence)) |
 | `brand` | | `{ name, logo, url }`: your own mark, with `branding` off, on Business, Unlimited or the Trading Platform |
 | `broker` | | your broker connection, for trading (needs a trading licence): `createPaperBroker`, `createTradingViewBroker`, `createCTraderBroker`, `createMtBridgeBroker`, or your own (`checkBroker` says what it lacks) |
-| `trading` | | trading's own settings: `{ symbolOf, chartSymbolOf, buttons, brand, oneClick, defaultQty, instruments, feedPrices, notifications, dictionaries }` (see the trading docs) |
+| `trading` | | trading's own settings: `{ symbolOf, chartSymbolOf, buttons, brand, oneClick, riskPercent, shortcuts, sound, settings, defaultQty, instruments, feedPrices, notifications, fills, dragSwitchesType, dictionaries }` (see the trading docs) |
 | `currencyFlag` | | `(code) => url`: a currency's flag (an image URL) for the price scale's currency button and its menu, as arincen.com's; with none, codes and names only |
 | `onAlert` | | `({ symbol, price }) => void`: called by the bell in the top bar; with none there is no bell |
 | `app` | | `{}` in the page a mobile app's WebView opens: the chart's state, lists and settings forms go to the app, its calls come in ([In your mobile app](./mobile)) |

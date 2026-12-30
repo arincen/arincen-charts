@@ -47,10 +47,14 @@ Every one of them is the same `Broker` to the chart, so you can start on paper a
 | Setting | What it does |
 |---|---|
 | `symbolOf(chartSymbol, symbolInfo)` | your broker's name for the chart's instrument, when they differ (`'EURUSD'` → `'EURUSD.m'`) |
-| `buttons` | `'topbar'`: Buy and Sell at the end of the top bar, not on the chart |
+| `buttons` | `'topbar'`: Buy and Sell at the end of the top bar, not on the chart; `false`: no buttons |
 | `brand` | `{ name, logo }`: your name and logo on the panel |
 | `chartSymbolOf(brokerSymbol)` | `symbolOf` the other way: pressing a position's symbol opens it on the chart |
-| `oneClick` | Buy and Sell place a market order at once, without the ticket; the quantity is checked first as the ticket would (above zero, at least the smallest, on its step, at most the largest) and a wrong one is said, not sent |
+| `oneClick` | `true`: Buy and Sell place a market order at once, without the ticket; the quantity is checked first as the ticket would (above zero, at least the smallest, on its step, at most the largest) and a wrong one is said, not sent. The trader can change it in the settings; `false` keeps it off for good |
+| `riskPercent` | the part of the account, in percent, an order sized by its risk starts at (`1`) |
+| `shortcuts` | `false`: no order keys |
+| `sound` | `false`: no sound when an order fills |
+| `settings` | `false`: no **Trading** tab in the chart's settings |
 | `defaultQty` | the quantity box's first value (else the instrument's smallest) |
 | `instruments` | `{ [symbol]: Instrument }`, for a broker with no `instrument()` |
 | `feedPrices` | `false`: the paper broker is not fed the chart's prices (you feed it) |
@@ -58,6 +62,10 @@ Every one of them is the same `Broker` to the chart, so you can start on paper a
 | `fills` | `false`: the trader's buys and sells are not marked on the chart's bars |
 | `dragSwitchesType` | `false`: a limit dragged across the price is refused; by default it becomes a stop there, and a stop a limit |
 | `dictionaries` | `{ [language]: words }`: trading's words in a language beyond the package's 23, added to ours (one named `ar` is laid over our Arabic, never in its place); what a language lacks is in English |
+
+The trader has their own **Trading** tab in the chart's settings: one-click trading, the order keys, the risk per order, the Buy and Sell buttons, the marks of their fills, the messages on the chart and the sound. Your options say how each starts; one you set to `false` (`oneClick`, `shortcuts`, `buttons`, `fills`, `notifications`, `sound`) is off and has no row there. What the trader chooses is kept by the widget's `storage` under `tradingSettings`.
+
+**If your traders must not send orders without the ticket, pass `oneClick: false`.** Left out, it starts off and the trader may turn it on.
 
 Your own words over ours go in `translations.trading` (the keys are those of `TRADING_WORDS.en` in `trading/words.js`):
 
@@ -85,9 +93,12 @@ Which order types and durations the ticket offers is your broker's to say, in `c
 
 ## What the trader sees
 
-- **The ticket** stands beside the chart, and comes up from the bottom of the screen where the widget is narrower than 640 pixels. The quantity is written in units, as an amount of money or as a share of the most the account allows.
+- **The ticket** stands beside the chart, and comes up from the bottom of the screen where the widget is narrower than 640 pixels. The quantity is written in units, as an amount of money, as a share of the most the account allows, or **by risk**: the trader says what they accept to lose at the stop loss (a percent of the account's equity, or an amount) and the ticket works out the quantity, always rounded down to the step. Drag the stop loss on the chart and the quantity follows. The percent is offered only when the instrument is in the account's currency; the amount is in the instrument's.
 - **The panel** keeps the trader's choices: which columns, hidden amounts, the open tab. It opens over the whole widget, and downloads the list shown as a CSV file. On a phone its rows are cards.
 
+- **The order keys**: Shift+B opens a buy, Shift+S a sale (or turns the ticket already open), Ctrl+Enter (⌘+Enter on a Mac) sends the ticket. A key never sends an order by itself, even with one click on. They work in the chart in use (the pointer over it, or pressed last), not while typing, and not with the feature `keyboard_shortcuts` off.
+- **The sound of a fill** is made in the browser, with no file to load; several fills at once are heard as one. Browsers play nothing before the page was pressed once.
+- **The Balances tab** lists each currency or coin with its total, what is free and what is in use. It is there only when `accountInfo()` gives `balances`.
 - **Orders at a price**: the **+** on the price scale and the right-click menu list the orders that can stand at that price (above it a sell limit, a buy stop, a buy stop limit; below it a buy limit, a sell stop, a sell stop limit), each with the margin or the cost of the ticket's quantity, and only those your `capabilities` offer and the account can carry. Pressing one opens the ticket to check it; with `oneClick` it is sent at once. The **+** also has an alert (when you pass `onAlert`) and a horizontal line; the feature `price_plus: false` takes it off, and the reader's own setting too.
 - **The order on the chart before it is sent**: while the ticket is open its price, take profit and stop loss are lines on the chart. Drag one and the ticket follows, and the other way round, with the money and the share of the account at risk written on the line; ✓ sends it.
 - **Dragging a working order across the price** turns a limit into a stop and a stop into a limit. A broker cannot change an order's type, so it is two requests: cancel, then place. If the new one is refused, the old one is placed again, and the trader is told.
@@ -105,7 +116,7 @@ Nine methods, async but for `subscribe`, and the rest optional. A refusal is a r
 
 | Method | Returns / does |
 |---|---|
-| `accountInfo()` | `{ currency, balance, equity, margin, freeMargin, marginLevel, pl }` (`marginLevel` in percent, `null` with no margin used); optional: `type` `'margin'\|'cash'`, `leverage`, `availableCash`, `holdings` (a cash account's), `dailyPl`, `marginCallLevel`, `hedging` |
+| `accountInfo()` | `{ currency, balance, equity, margin, freeMargin, marginLevel, pl }` (`marginLevel` in percent, `null` with no margin used); optional: `type` `'margin'\|'cash'`, `leverage`, `availableCash`, `holdings` (a cash account's), `dailyPl`, `marginCallLevel`, `hedging`, `balances` `[{ currency, total, available, reserved?, value?, digits? }]` (`value` in the account's currency; `digits` 2 unless you say, 8 for a coin): the Balances tab |
 | `positions()` | `[{ id, symbol, side: 'buy'\|'sell', qty, avgPrice, takeProfit?, stopLoss?, pl? }]`: `pl` the open profit in the account's currency; leave it out and the chart counts it from your quotes |
 | `orders()` | the working orders: `[{ id, symbol, side, type: 'market'\|'limit'\|'stop', qty, limitPrice?, stopPrice?, takeProfit?, stopLoss?, status }]` |
 | `history()` *(optional)* | closed trades and finished orders: `[{ id, symbol, side, qty, openPrice?, price, time, pl?, status? }]`, newest first, `time` in seconds |
